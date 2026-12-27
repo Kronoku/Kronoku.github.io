@@ -1,19 +1,133 @@
 <!doctype html>
 <html lang="es">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Kronoku</title>
-  <style>
-    body { font-family: system-ui, sans-serif; background: #111; color: #eee;
-           min-height: 100vh; margin: 0; display: grid; place-content: center;
-           text-align: center; }
-    a { color: #8ab4f8; }
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kronoku</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#032a45}
+  canvas{display:block;width:100%;height:100%}
+  h1{position:fixed;left:24px;top:8px;color:#d8f1ff;opacity:.75;font:400 28px Georgia,serif}
+</style>
 </head>
 <body>
-  <h1>Kronoku</h1>
-  <p>Página en construcción.</p>
+<h1>Kronoku</h1>
+<canvas aria-label="Un atún nadando en una pecera"></canvas>
+<script>
+const cv = document.querySelector('canvas'), c = cv.getContext('2d');
+let W, H;
+function resize(){
+  const d = devicePixelRatio || 1;
+  W = innerWidth; H = innerHeight;
+  cv.width = W*d; cv.height = H*d; c.setTransform(d,0,0,d,0,0);
+}
+addEventListener('resize', resize); resize();
+
+// s (0 = nariz, 1 = cola), alto del lomo, alto de la panza
+const P = [[0,0,0],[.04,.045,.035],[.12,.095,.085],[.28,.14,.13],[.45,.13,.125],
+           [.63,.085,.08],[.8,.032,.03],[.9,.016,.016],[.95,.022,.022]];
+const bubbles = Array.from({length:35}, () => ({x:Math.random(), y:Math.random(), r:1+Math.random()*4}));
+
+function shape(pts, fill){
+  c.beginPath(); c.moveTo(...pts[0]);
+  for(let i=1;i<pts.length;i+=2) c.quadraticCurveTo(...pts[i], ...pts[(i+1)%pts.length]);
+  c.fillStyle = fill; c.fill();
+}
+
+function tuna(t){
+  const beat = Math.sin(t*7);
+  // La cola bate de lado a lado: vista de perfil, se acorta y se alarga
+  const X = s => .5 - s + (s > .6 ? (s-.6)**2 * .22*Math.abs(beat) : 0);
+  const Y = s => Math.sin(t*7 - 2) * .012 * s**3;
+  const tx = X(.93), ty = Y(.93), k = .65 + .35*Math.cos(t*7);
+
+  // cola en media luna
+  shape([[tx,ty],[tx-.07*k,ty-.04],[tx-.13*k,ty-.19],[tx-.06*k,ty-.06],[tx-.045*k,ty],
+         [tx-.06*k,ty+.06],[tx-.13*k,ty+.19],[tx-.07*k,ty+.04],[tx,ty]], '#1b2c3d');
+  // aletas dorsales y anal
+  shape([[.17,-.12],[.1,-.19],[.03,-.2],[.08,-.15],[.04,-.11]], '#233a52');
+  shape([[-.04,-.11],[-.07,-.18],[-.17,-.23],[-.11,-.15],[-.12,-.08]], '#c9a227');
+  shape([[-.07,.1],[-.1,.17],[-.19,.21],[-.13,.13],[-.14,.07]], '#d4b23a');
+
+  const top = P.map(p => [X(p[0]), Y(p[0]) - p[1]]);
+  const bot = P.map(p => [X(p[0]), Y(p[0]) + p[2]]).reverse();
+  const body = new Path2D();
+  [...top, ...bot].forEach((p,i) => i ? body.lineTo(...p) : body.moveTo(...p));
+  const g = c.createLinearGradient(0,-.14,0,.13);
+  [[0,'#06111f'],[.3,'#12395f'],[.45,'#3d7299'],[.54,'#cbb65c'],[.6,'#c3d0d8'],[.85,'#f1f5f6'],[1,'#8c9ca8']]
+    .forEach(s => g.addColorStop(...s));
+  c.fillStyle = g; c.fill(body);
+
+  // escamas, brillo y bandas de la panza
+  c.save(); c.clip(body);
+  c.lineWidth = .0012; c.strokeStyle = '#ffffff1c';
+  for(let x=-.35;x<.28;x+=.018) for(let y=-.11;y<.13;y+=.016){
+    c.beginPath(); c.arc(x + (Math.round(y*62)%2)*.009, y, .009, 1.9, 4.4); c.stroke();
+  }
+  c.strokeStyle = '#ffffff55'; c.lineWidth = .003;
+  for(let x=-.28;x<.12;x+=.035){ c.beginPath(); c.moveTo(x,.04); c.lineTo(x-.025,.13); c.stroke(); }
+  const shine = c.createRadialGradient(.1,-.04,0,.1,-.04,.3);
+  shine.addColorStop(0,'#ffffff40'); shine.addColorStop(1,'#ffffff00');
+  c.fillStyle = shine; c.fillRect(-.5,-.2,1,.4);
+  c.restore();
+
+  // pínulas amarillas
+  for(let s=.68;s<.89;s+=.04) for(const side of [-1,1]){
+    const h = P[6][1] + (.8-s)*.33, x = X(s), y = Y(s) + side*(h-.004);
+    shape([[x,y],[x-.012,y+side*.012],[x-.034,y+side*.02],[x-.022,y+side*.002],[x-.02,y]], '#f0c419');
+  }
+  // agalla, boca, ojo y aleta pectoral
+  c.strokeStyle = '#0b1c2c88'; c.lineWidth = .004;
+  c.beginPath(); c.arc(.36,.01,.09,-.9,1.1); c.stroke();
+  c.beginPath(); c.moveTo(.497,.004); c.quadraticCurveTo(.46,.02,.425,.025); c.stroke();
+  for(const [r,color] of [[.025,'#dbe4e8'],[.017,'#050a10'],[.004,'#fff']]){
+    c.beginPath(); c.arc(r<.01?.427:.42, r<.01?-.028:-.022, r, 0, 7); c.fillStyle = color; c.fill();
+  }
+  const f = Math.sin(t*2.5)*.012;
+  shape([[.23,.025],[.13,.03+f],[-.01,.11+f],[.12,.075+f],[.21,.065]], '#1d3449dd');
+}
+
+let x = .3, dir = 1, face = 1, t = 0, last = 0;
+const speed = matchMedia('(prefers-reduced-motion: reduce)').matches ? .35 : 1;
+
+function frame(now){
+  const dt = Math.min((now-last)/1000, .05) * speed; last = now; t += dt;
+
+  const water = c.createLinearGradient(0,0,0,H);
+  water.addColorStop(0,'#1784b5'); water.addColorStop(1,'#021a30');
+  c.fillStyle = water; c.fillRect(0,0,W,H);
+
+  // rayos de luz
+  c.fillStyle = '#bfeaff0d';
+  for(let i=0;i<6;i++){
+    const a = W*i/5 + Math.sin(t*.4+i)*40;
+    c.beginPath(); c.moveTo(a,0); c.lineTo(a+60,0); c.lineTo(a-80,H); c.lineTo(a-230,H); c.fill();
+  }
+  c.strokeStyle = '#d8f1ff66'; c.lineWidth = 1;
+  for(const b of bubbles){
+    b.y -= dt*b.r*.02; if(b.y < -.02) b.y = 1.02;
+    c.beginPath(); c.arc(b.x*W + Math.sin(t*2+b.r*9)*4, b.y*H, b.r, 0, 7); c.stroke();
+  }
+  // fondo de arena
+  c.fillStyle = '#6f6446'; c.beginPath(); c.moveTo(0,H);
+  for(let i=0;i<=W+40;i+=40) c.lineTo(i, H-35-Math.sin(i*.013)*12);
+  c.lineTo(W,H); c.fill();
+
+  const size = Math.min(W*.55, H*.9, 620), margin = size*.55/W;
+  x += dir*dt*.09;
+  if(x > 1-margin) dir = -1;
+  if(x < margin) dir = 1;
+  face += (dir-face) * Math.min(dt*2.5, 1);
+
+  c.save();
+  c.translate(x*W, H*.5 + Math.sin(t*.6)*H*.12);
+  c.rotate(Math.cos(t*.6)*.07*face);
+  c.scale(size * (Math.sign(face)||1) * Math.max(Math.abs(face), .15), size);
+  tuna(t);
+  c.restore();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
 </body>
 </html>
-
