@@ -12,7 +12,7 @@
 </head>
 <body>
 <h1>Kronoku</h1>
-<canvas aria-label="Un atún nadando en una pecera"></canvas>
+<canvas aria-label="Dos atunes nadando en una pecera"></canvas>
 <script>
 const cv = document.querySelector('canvas'), c = cv.getContext('2d');
 let W, H;
@@ -87,8 +87,62 @@ function tuna(t){
   shape([[.23,.025],[.13,.03+f],[-.01,.11+f],[.12,.075+f],[.21,.065]], '#1d3449dd');
 }
 
-let x = .3, dir = 1, face = 1, t = 0, last = 0;
+let t = 0, last = 0;
 const speed = matchMedia('(prefers-reduced-motion: reduce)').matches ? .35 : 1;
+
+const lead = {x:.3,  dir:1,  face:1,  y:.34, v:.09,  bob:.6,  beat:0,   scale:1};
+const mate = {x:.75, dir:-1, face:-1, y:.6,  v:.062, bob:.43, beat:2.1, scale:.82};
+
+function box(x,y,w,h,color){ c.fillStyle = color; c.fillRect(x,y,w,h); }
+function poly(color, ...pts){
+  c.beginPath(); pts.forEach(p => c.lineTo(...p)); c.fillStyle = color; c.fill();
+}
+// cada adorno se dibuja en unidades propias, apoyado en el punto (0,0)
+function place(fx, scale, draw){
+  c.save(); c.translate(W*fx, H-28); c.scale(scale, scale); draw(); c.restore();
+}
+
+function decor(){
+  const u = Math.min(W/700, H/600, 1.4);
+
+  place(.17, u, () => { // castillo
+    box(-55,-70,110,70,'#8d8a99');
+    for(let i=-55;i<55;i+=22) box(i,-82,12,12,'#8d8a99');
+    for(const tx of [-80,48]){
+      box(tx,-115,32,115,'#a5a2b1');
+      poly('#8b3f4f',[tx-6,-115],[tx+16,-158],[tx+38,-115]);
+      box(tx+11,-92,10,16,'#22263a');
+    }
+    box(-16,-34,32,34,'#22263a');
+    c.beginPath(); c.arc(0,-34,16,Math.PI,0); c.fill();
+  });
+
+  place(.77, u, () => { // barco hundido
+    c.rotate(-.14);
+    box(-22,-170,8,120,'#3f2c1f'); box(48,-130,6,80,'#3f2c1f');
+    box(-55,-145,74,6,'#3f2c1f');
+    poly('#9aa39a',[-50,-140],[14,-140],[6,-104],[-12,-118],[-24,-90],[-44,-100]);
+    poly('#5a3d28',[-125,-62],[-80,-48],[85,-52],[135,-82],[100,8],[-95,8]);
+    c.strokeStyle = '#2e1e13'; c.lineWidth = 2;
+    for(const y of [-34,-20,-6]){ c.beginPath(); c.moveTo(-108,y); c.lineTo(110,y); c.stroke(); }
+    for(const px of [-60,-20,62]){
+      c.beginPath(); c.arc(px,-27,8,0,7); c.fillStyle = '#0d1a22'; c.fill(); c.stroke();
+    }
+    poly('#10222e',[12,-44],[34,-30],[25,-18],[36,-4],[8,-12],[16,-28]);
+  });
+
+  place(.47, u, () => { // limón
+    c.rotate(-.2); c.translate(0,-22);
+    const g = c.createRadialGradient(-10,-10,3,0,0,36);
+    g.addColorStop(0,'#fff59a'); g.addColorStop(.6,'#f2d21f'); g.addColorStop(1,'#b8920c');
+    c.fillStyle = g; c.beginPath(); c.moveTo(-40,0);
+    c.bezierCurveTo(-28,-4,-24,-25,0,-25); c.bezierCurveTo(24,-25,28,-4,40,0);
+    c.bezierCurveTo(28,4,24,25,0,25); c.bezierCurveTo(-24,25,-28,4,-40,0); c.fill();
+    c.beginPath(); c.moveTo(30,-9);
+    c.quadraticCurveTo(42,-32,60,-26); c.quadraticCurveTo(48,-8,30,-9);
+    c.fillStyle = '#3f8f3a'; c.fill();
+  });
+}
 
 function frame(now){
   const dt = Math.min((now-last)/1000, .05) * speed; last = now; t += dt;
@@ -113,18 +167,24 @@ function frame(now){
   for(let i=0;i<=W+40;i+=40) c.lineTo(i, H-35-Math.sin(i*.013)*12);
   c.lineTo(W,H); c.fill();
 
-  const size = Math.min(W*.55, H*.9, 620), margin = size*.55/W;
-  x += dir*dt*.09;
-  if(x > 1-margin) dir = -1;
-  if(x < margin) dir = 1;
-  face += (dir-face) * Math.min(dt*2.5, 1);
+  const size = Math.min(W*.42, H*.7, 520), margin = size*.55/W;
+  decor();
 
-  c.save();
-  c.translate(x*W, H*.5 + Math.sin(t*.6)*H*.12);
-  c.rotate(Math.cos(t*.6)*.07*face);
-  c.scale(size * (Math.sign(face)||1) * Math.max(Math.abs(face), .15), size);
-  tuna(t);
-  c.restore();
+  // cada atún lleva su propia velocidad, rumbo y altura
+  for(const p of [mate, lead]){
+    const sz = size*p.scale, m = sz*.55/W;
+    p.x += p.dir*dt*p.v;
+    if(p.x > 1-m) p.dir = -1;
+    if(p.x < m) p.dir = 1;
+    p.face += (p.dir-p.face) * Math.min(dt*2.5, 1);
+    const phase = t*p.bob + p.beat;
+    c.save();
+    c.translate(p.x*W, H*(p.y + Math.sin(phase)*.09));
+    c.rotate(Math.cos(phase)*.07*p.face);
+    c.scale(sz*(Math.sign(p.face)||1)*Math.max(Math.abs(p.face),.15), sz);
+    tuna(t + p.beat);
+    c.restore();
+  }
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
