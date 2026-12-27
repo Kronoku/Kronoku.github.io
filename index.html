@@ -7,7 +7,7 @@
 <style>
   html,body{margin:0;height:100%;overflow:hidden;background:#032a45}
   canvas{display:block;width:100%;height:100%}
-  h1{position:fixed;left:24px;top:8px;color:#d8f1ff;opacity:.75;font:400 28px Georgia,serif}
+  h1{position:fixed;left:24px;top:8px;color:#f2fbff;z-index:1;text-shadow:0 1px 3px #022b46,0 0 14px #022b46cc;font:400 28px Georgia,serif}
   #name{position:fixed;left:0;top:0;z-index:2;padding:5px 16px 6px;border-radius:99px;pointer-events:none;
     font:400 20px Georgia,serif;color:#eaf8ff;background:#03233bd9;border:1px solid #bfeaff59;
     opacity:0;transition:opacity .2s;white-space:nowrap}
@@ -660,21 +660,75 @@ function yamato(){
   c.imageSmoothingQuality = 'high'; c.drawImage(k,X0,Y0,w,h);
 }
 
+// limón: sólido de revolución iluminado píxel a píxel, con poros en relieve
 function lemon(){
-  path('M-42 4C-40-3-36-4-34-8C-24-30 14-34 30-18C36-12 36-6 42-4C47-2 46 6 40 7C36 8 35 12 30 18C14 34-22 30-33 13C-36 8-42 9-42 4Z', '#e9b90a');
-  c.save();
-  c.clip(new Path2D('M-42 4C-40-3-36-4-34-8C-24-30 14-34 30-18C36-12 36-6 42-4C47-2 46 6 40 7C36 8 35 12 30 18C14 34-22 30-33 13C-36 8-42 9-42 4Z'));
-  const g = c.createRadialGradient(-12,-14,2,-4,-4,52);
-  [[0,'#fff6a8'],[.35,'#ffdd2e'],[.75,'#eeb806'],[1,'#a97b02']].forEach(s => g.addColorStop(...s));
-  c.fillStyle = g; c.fillRect(-50,-40,100,80);
-  for(let i=0;i<260;i++){   // poros de la cáscara
-    const x = -42 + (i*37.7)%86, y = -30 + (i*23.3)%61;
-    box(x,y,1.3,1.3,'#9c720044'); box(x-.8,y-.8,1,1,'#fff8c455');
+  const m = c.getTransform(), res = Math.max(4, Math.hypot(m.a,m.b)*1.6), X0 = -50, Y0 = -54, w = 104, h = 86;
+  const k = layer(w*res,h*res), q = k.getContext('2d'), img = q.createImageData(k.width,k.height), px = img.data;
+  const cap = (x,o,a,r) => r*Math.sqrt(Math.max(0, 1-((x-o)/a)**2));
+  const R = x => Math.cbrt(cap(x,0,36,25.5)**3 + cap(x,-35,9,8)**3 + cap(x,33,5.5,7)**3);
+  // nervio central de la hoja
+  const rib = t => [(1-t)**2*43+2*t*(1-t)*26-t*t*25, -10*(1-t)**2-2*t*(1-t)*46-t*t*33];
+  const wide = t => 10.5*Math.pow(Math.sin(Math.PI*Math.pow(t,.85)),.85)*(1-t*.18);
+  const shade = Array.from({length:26},(_,i) => [...rib(i/25).map((v,n) => v+(n?7:3)), wide(i/25)]);
+  const L = [-.42,-.72,.55], Hv = [-.24,-.41,.88], cell = 2.3;
+  for(let i=0;i<k.width;i++){
+    const x = X0+i/res, r = R(x); if(r <= 0) continue;
+    const dr = Math.max(-6, Math.min(6, (R(x+.12)-R(x-.12))/.24)), slant = Math.sqrt(1+dr*dr);
+    for(let j=0;j<k.height;j++){
+      const y = Y0+j/res, edge = (r-Math.abs(y))/slant*res+.5; if(edge <= 0) continue;
+      const s = Math.max(-1,Math.min(1,y/r)), f = Math.asin(s), z = Math.cos(f), v = f*Math.min(r,25);
+      // poros: hoyitos repartidos al azar por la piel
+      let gx = (noise(x*.24+9,v*.24)-.5)*.34, gv = (noise(x*.24+70,v*.24+5)-.5)*.34, pit = 0;
+      const a0 = Math.floor(x/cell), b0 = Math.floor(v/cell);
+      for(let a=a0-1;a<=a0+1;a++) for(let b=b0-1;b<=b0+1;b++){
+        const n1 = rnd[((b+90)&255)<<8|(a+90)&255], n2 = rnd[((b+190)&255)<<8|(a+30)&255];
+        const dx = x-(a+.15+n1*.7)*cell, dv = v-(b+.15+n2*.7)*cell, sz = .5+n1*.35, e = Math.exp(-(dx*dx+dv*dv)/(sz*sz));
+        gx += dx*e*.62; gv += dv*e*.62; pit += e;
+      }
+      let nx = -dr/slant-gx, ny = s/slant-gv*z, nz = z/slant+gv*s; const nn = Math.hypot(nx,ny,nz); nx/=nn; ny/=nn; nz/=nn;
+      let dif = Math.max(0,(nx*L[0]+ny*L[1]+nz*L[2]+.25)/1.25);
+      let sp = Math.max(0,nx*Hv[0]+ny*Hv[1]+nz*Hv[2]); 
+      let d = 99; for(const g of shade) d = Math.min(d, Math.hypot(x-g[0],y-g[1])-g[2]);
+      const sun = .45+.55*Math.max(0,Math.min(1,(d+1.5)/5)); dif *= sun;
+      const blot = noise(x*.13+3,v*.13)*.65+noise(x*.6,v*.6+30)*.35;
+      const tip = Math.min(1, Math.max(0,(Math.abs(x+1)-25)/17)*.8+Math.max(0,blot-.62)*.9);
+      const base = [268-tip*62, 200+blot*26-tip*14, 14+blot*30+tip*14];
+      const spot = noise(x*1.1+60,v*1.1)*noise(x*.3,v*.3+80) > .66 ? .8 : 1;
+      const o = (j*k.width+i)*4, rim = Math.pow(1-Math.max(0,nz),3), up = Math.max(0,-ny), down = Math.max(0,ny);
+      const amb = [.38+down*.14, .33+up*.05+down*.08, .5+up*.2], hot = (Math.pow(sp,60)*150+Math.pow(sp,11)*52)*sun;
+      const add = [4,22,34];
+      for(let n=0;n<3;n++)
+        px[o+n] = base[n]*spot*(1-Math.min(.15,pit*.11))*(amb[n]+dif*[.95,.9,.7][n]) + hot*[1,1,.86][n] + rim*add[n]*1.4;
+      px[o+3] = 255*Math.min(1,edge);
+    }
   }
-  c.restore();
-  line('M36-4q9-6 12-14','#5d7a22',4);
-  path('M46-17C28-42-2-44-30-30C-4-18 24-12 46-17Z', grad(0,-42,0,-14,'#63b53c','#1f6a27'));
-  line('M46-17Q10-28-30-30M22-23l-10-9M4-27l-9-7M22-23l-12 4M4-27l-12 2','#b9e08a99',1);
+  q.putImageData(img,0,0);
+  const main = c; c = q; c.scale(res,res); c.translate(-X0,-Y0);
+  // cáliz y tallo leñoso
+  for(let i=0;i<6;i++){ c.save(); c.translate(36.5,-.5); c.scale(.6,1); c.rotate(i*Math.PI/3+.3);
+    path('M-1.8 0Q-1.6-3.6 0-5.4Q1.6-3.6 1.8 0Z',grad(0,-5,0,0,'#8a9a4a','#4d5f2a')); c.restore(); }
+  c.lineCap = 'round';
+  line('M36.5-.5Q41-2.5 43.5-10.5','#3f3a1c',3.6); line('M36.4-.8Q40.6-2.8 43-10.6','#77793a',2.4); line('M36-1.4Q39.8-3.4 42.4-10.8','#b3b570',.7);
+  c.lineCap = 'butt';
+  for(let i=0;i<5;i++){ const t = i/5; box(37.5+t*5,-2.4-t*t*7,1.3,.3,'#33301a99'); }
+  // hoja: malla fina; cada trozo se ilumina según sus nervaduras
+  const N = 150, M = 30, at = (t,s) => { const [x,y] = rib(t), [a,b] = rib(t+.004), l = Math.hypot(a-x,b-y)||1;
+    const wv = wide(t)*(1+.05*Math.sin(t*46)*Math.abs(s)); return [x-(b-y)/l*s*wv, y+(a-x)/l*s*wv + s*s*1.6]; };
+  for(let i=0;i<N;i++) for(let j=0;j<M;j++){
+    const t = i/N, s = j/M*2-1, S = Math.abs(s+1/M), u = t*10-S*1.5, fr = u-Math.floor(u), side = s<0?-1:1;
+    const vein = Math.exp(-(((fr-.5)/.07)**2))*(1-S*.55), swell = Math.sin(fr*Math.PI*2)*.13;
+    const mid = Math.exp(-((S*wide(t)/.5)**2)), net = noise(t*150,s*24)-.5;
+    let v = .8 + side*.13 + swell*(1-S*.4) + net*.16 - S*.16 + .22*Math.exp(-(((t-.42)/.2)**2)-(((s-.3)/.35)**2));
+    const g = Math.max(vein*.5,mid*.85), aged = Math.max(0,S-.86)*3*noise(t*20,4);
+    const col = [44+aged*120,118+aged*50,38].map((b,n) => b*v+([158,190,92][n]-b*v)*g);
+    c.beginPath(); for(const p of [[t,s],[t+1.35/N,s],[t+1.35/N,s+2.6/M],[t,s+2.6/M]]) c.lineTo(...at(Math.min(.996,p[0]),Math.min(1,p[1])));
+    c.fillStyle = rgb(...col); c.fill();
+  }
+  c.beginPath(); for(let i=0;i<=60;i++) c.lineTo(...at(i/60*.996,1)); c.strokeStyle = '#16351a99'; c.lineWidth = .4; c.stroke();
+  c.beginPath(); for(let i=0;i<=60;i++) c.lineTo(...at(i/60*.996,-1)); c.strokeStyle = '#c9e29a66'; c.lineWidth = .3; c.stroke();
+  // tinte del agua
+  c.globalCompositeOperation = 'source-atop'; c.fillStyle = '#17608212'; c.fillRect(X0,Y0,w,h);
+  c = main; c.imageSmoothingQuality = 'high'; c.drawImage(k,X0,Y0,w,h);
 }
 
 // ---------- fondo marino ----------
@@ -752,7 +806,7 @@ function decor(){
   const cs = Math.min(W*(tall?.62:.3)/273, H*.52/240), ys = Math.min(W*(tall?.88:.465)/380, H*.52/182);
   place(W*(tall?.34:.18), ground(.42), cs, 135, castle);
   place(W*(tall?.53:.745), ground(tall?.72:.62), ys, 190, () => { c.rotate(-.06); yamato(); });
-  const ls = Math.min(W/700, H/600, 1.4);
+  const ls = Math.min(W/600, H/600, 1.8);
   place(W*(tall?.2:.435), ground(tall?.88:.84), ls, 40, () => { c.translate(0,-18); c.rotate(.28); lemon(); });
 }
 
@@ -789,10 +843,106 @@ function drawCaustics(){
   c.drawImage(glow,0,H-bedH,W,bedH); c.restore();
 }
 
+// ---------- agua ----------
+let sea, ceil;
+function paintSea(){                         // color, resplandor y montes lejanos (fijo)
+  const d = Math.min(devicePixelRatio||1, Math.sqrt(2e6/(W*H)));
+  sea = layer(W*d,H*d); ceil = layer(W/2,H*.13);
+  const q = sea.getContext('2d'), w = sea.width, h = sea.height, img = q.createImageData(w,h), px = img.data;
+  const stops = [[0,86,190,218],[.1,38,150,194],[.35,16,106,156],[.7,9,72,116],[1,15,70,100],[1.4,15,66,92]];
+  const hor = (H-bedH*.86)/H, rows = [];
+  for(let j=0;j<h;j++){ const v = j/h/hor; let i = 0; while(i<4 && stops[i+1][0]<v) i++;
+    const a = stops[i], b = stops[i+1], u = Math.min(1,(v-a[0])/(b[0]-a[0])); rows.push([1,2,3].map(n => a[n]+(b[n]-a[n])*u)); }
+  const S = 1000/Math.max(700,Math.min(W,H*2));
+  for(let i=0;i<w;i++){
+    const x = i/d*S, X = i/w;
+    // tres cordilleras submarinas, cada una más perdida en la bruma
+    const ridge = [[.0022,.3,11,.1],[.0035,.21,47,.2],[.006,.12,83,.34]].map(([f,a,o,k]) =>
+      [hor - a*Math.pow(noise(x*f+o,o),1.7) - .035*noise(x*f*6,o+9) - .012*noise(x*f*22,o+20), k]);
+    const side = 1-.34*Math.pow(Math.abs(X-.42)/.58,2.2);
+    for(let j=0;j<h;j++){
+      const y = j/h, o = (j*w+i)*4, murk = noise(x*.004+y*2,y*5+30)*.6+noise(x*.011,y*11+60)*.4-.5;
+      const glow = Math.exp(-(((X-.42)/.34)**2+((y+.08)/.42)**2));
+      let l = side*(1+murk*.13), dark = 0;
+      for(const [top,k] of ridge) if(y > top-.004){
+        const e = Math.min(1,(y-top+.004)*160), fall = Math.max(.25, 1-(y-top)*3.2);
+        const tex = noise(x*.03+k*90,y*46)*.5+noise(x*.09,y*110)*.5;
+        dark = dark*(1-e) + e*k*fall*(.75+tex*.5);
+      }
+      l *= 1-dark; const grain = (Math.random()-.5)*2.6;   // grano: evita las bandas del degradado
+      px[o] = rows[j][0]*l+glow*62+grain; px[o+1] = rows[j][1]*l+glow*52+grain; px[o+2] = rows[j][2]*l+glow*34+grain; px[o+3] = 255;
+    }
+  }
+  q.putImageData(img,0,0);
+}
+// haz de luz difuso que se abre al bajar
+const beam = (() => {
+  const w = 128, h = 256, k = layer(w,h), q = k.getContext('2d'), img = q.createImageData(w,h);
+  for(let y=0;y<h;y++) for(let x=0;x<w;x++){
+    const v = y/h, u = (x/w-.5)*2/(.32+.68*v), o = (y*w+x)*4;
+    const a = Math.max(0,1-u*u); img.data[o]=190; img.data[o+1]=236; img.data[o+2]=255;
+    img.data[o+3] = 255*a*a*(.75+.25*Math.cos(u*9))*Math.pow(1-v,1.35)*Math.min(1,v*14);
+  }
+  q.putImageData(img,0,0); return k;
+})();
+const shafts = Array.from({length:11}, (_,i) => ({x:(i+.5)/11, w:.05+Math.random()*.1, p:Math.random()*6, s:.13+Math.random()*.2, l:.7+Math.random()*.5}));
+function drawShafts(){
+  c.save(); c.globalCompositeOperation = 'lighter';
+  for(const b of shafts){
+    const x = b.x + Math.sin(t*b.s*.6+b.p)*.03;
+    c.globalAlpha = Math.max(0, .13+.12*Math.sin(t*b.s*2+b.p)+.05*Math.sin(t*.9+b.p*3));
+    c.save(); c.translate(W*(.42+(x-.42)*1.05), -H*.03); c.rotate(-(x-.42)*.75+.1);
+    const w = b.w*Math.max(W,H*.8)*1.7; c.drawImage(beam,-w/2,0,w,H*1.05*b.l); c.restore();
+  }
+  c.restore();
+}
+// la superficie vista desde abajo: olas en perspectiva
+const ripple = layer(256,256);
+function drawSurface(){
+  const r = ripple.getContext('2d'), wave = (x,y) => {
+    const p = r.createPattern(caustic,'repeat'); p.setTransform(new DOMMatrix([1,0,0,1,x,y])); r.fillStyle = p; r.fillRect(0,0,256,256); };
+  r.globalCompositeOperation = 'copy'; wave(t*9,t*5);
+  r.globalCompositeOperation = 'destination-in'; wave(-t*7+90,t*3+60);
+  const q = ceil.getContext('2d'), w = ceil.width, h = ceil.height, p = q.createPattern(ripple,'repeat');
+  q.clearRect(0,0,w,h);
+  for(let i=0;i<h;i++){
+    const v = i/h, near = 1.12-v, s = near*1.9;
+    p.setTransform(new DOMMatrix([s,0,0,1,w*.42,i-78/near])); q.globalAlpha = Math.pow(1-v,1.7);
+    q.fillStyle = p; q.fillRect(0,i,w,1);
+  }
+  c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha = .5; c.imageSmoothingQuality = 'high';
+  c.drawImage(ceil,0,0,W,H*.26); c.restore();
+}
+// partículas en suspensión y un cardumen a lo lejos
+const motes = Array.from({length:130}, () => ({x:Math.random(), y:Math.random(), z:.3+Math.random()*.7, p:Math.random()*7}));
+const school = Array.from({length:34}, () => ({x:(Math.random()+Math.random()-1)*.12, y:(Math.random()+Math.random()-1)*.055, s:.7+Math.random()*.5, p:Math.random()*7}));
+function drawLife(dt){
+  const k = Math.min(W,H*1.6), cx = ((t*.011+.45)%1.5-.25)*W, cy = H*(.3+Math.sin(t*.13)*.05);
+  c.fillStyle = '#0a3f638c';
+  for(const f of school){
+    const x = cx+f.x*k+Math.sin(t*.5+f.p)*k*.008, y = cy+f.y*k*1.4+Math.sin(t*.7+f.p*2)*k*.005+Math.sin(t*.35+f.x*22)*k*.01;
+    const L = k*.0075*f.s, b = Math.sin(t*8+f.p)*L*.18;
+    c.beginPath(); c.moveTo(x+L,y); c.quadraticCurveTo(x,y-L*.55,x-L*.8,y+b*.4); c.lineTo(x-L*1.35,y-L*.38+b); c.lineTo(x-L*1.2,y+b);
+    c.lineTo(x-L*1.35,y+L*.38+b); c.lineTo(x-L*.8,y+b*.4); c.quadraticCurveTo(x,y+L*.55,x+L,y); c.fill();
+  }
+  c.fillStyle = '#d5f1f5';
+  for(const m of motes){
+    m.y += dt*.006*m.z; m.x += dt*.004*m.z; if(m.y>1) m.y = 0; if(m.x>1) m.x = 0;
+    c.globalAlpha = m.z*.3*(.6+.4*Math.sin(t*.8+m.p));
+    c.beginPath(); c.arc(m.x*W+Math.sin(t*.4+m.p)*9*m.z, m.y*H, m.z*1.5, 0, 7); c.fill();
+  }
+  c.globalAlpha = 1;
+}
+// burbuja con borde brillante y reflejo
+const bub = (() => { const k = layer(64,64), q = k.getContext('2d'), ring = (x,y,r0,r1,...st) => {
+    const g = q.createRadialGradient(x,y,r0,x,y,r1); st.forEach(s => g.addColorStop(...s)); q.fillStyle = g; q.fillRect(0,0,64,64); };
+  ring(32,32,0,30,[0,'#d8f4ff08'],[.7,'#d8f4ff1c'],[.9,'#e6f9ffa8'],[.97,'#e6f9ff66'],[1,'#e6f9ff00']);
+  ring(23,21,0,8,[0,'#ffffffee'],[.4,'#ffffff99'],[1,'#ffffff00']); ring(41,44,0,6,[0,'#ffffff66'],[1,'#ffffff00']); return k; })();
+
 // arena y adornos no cambian: se pintan una sola vez por tamaño de ventana
 function paintSeabed(){
   bedH = Math.max(110, H*.24);
-  paintSand();
+  paintSea(); paintSand();
   glow = layer(W/2, bedH/2);
   const d = devicePixelRatio || 1, screen = c;
   decorLayer = layer(W*d, H*d);
@@ -805,25 +955,17 @@ paintSeabed();
 function frame(now){
   const dt = Math.min((now-last)/1000, .05) * speed; last = now; t += dt;
 
-  const water = c.createLinearGradient(0,0,0,H);
-  water.addColorStop(0,'#1784b5'); water.addColorStop(1,'#021a30');
-  c.fillStyle = water; c.fillRect(0,0,W,H);
-
-  // rayos de luz
-  c.fillStyle = '#bfeaff0d';
-  for(let i=0;i<6;i++){
-    const a = W*i/5 + Math.sin(t*.4+i)*40;
-    c.beginPath(); c.moveTo(a,0); c.lineTo(a+60,0); c.lineTo(a-80,H); c.lineTo(a-230,H); c.fill();
-  }
-  c.strokeStyle = '#d8f1ff66'; c.lineWidth = 1;
-  for(const b of bubbles){
-    b.y -= dt*b.r*.02; if(b.y < -.02) b.y = 1.02;
-    c.beginPath(); c.arc(b.x*W + Math.sin(t*2+b.r*9)*4, b.y*H, b.r, 0, 7); c.stroke();
-  }
+  c.drawImage(sea,0,0,W,H);
+  drawSurface(); drawShafts(); drawLife(dt);
   // arena, reflejos de luz y adornos
   c.drawImage(sand,0,H-bedH,W,bedH);
   drawCaustics();
   c.drawImage(decorLayer,0,0,W,H);
+  for(const b of bubbles){
+    b.y -= dt*(.012+b.r*.016); if(b.y < -.02) b.y = 1.02;
+    const r = b.r*1.5, wob = Math.sin(t*3+b.r*9)*.08;
+    c.drawImage(bub, b.x*W+Math.sin(t*2+b.r*9)*5-r, b.y*H-r, r*2*(1+wob), r*2*(1-wob));
+  }
 
   const size = Math.min(W*.42, H*.7, 520);
 
