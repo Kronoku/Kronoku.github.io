@@ -1191,8 +1191,8 @@ addEventListener('click', e => {
   const at = {x:e.clientX, y:e.clientY};
   if(!onLemon(at)){ if(onShip(at)) shoot(); return; }
   const now = performance.now();
-  if(whale) notice = {text:() => 'El tiburón ya anda por aquí', until:now+1800};
-  else if(now < whaleReady) notice = {text:n => `Espera ${Math.max(1,Math.ceil((whaleReady-n)/1000))} s`, until:now+1800};
+  if(whale) notice = {text:() => '...', until:now+1800};
+  else if(now < whaleReady) notice = {text:n => `${Math.max(1,Math.ceil((whaleReady-n)/1000))} s`, until:now+1800};
   else {
     callWhale(now); notice = null;
     // el limón suelta burbujas para avisar que funcionó
