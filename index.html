@@ -1381,4 +1381,34 @@ function frame(now){
 requestAnimationFrame(frame);
 </script>
 </body>
+<style>
+  h1{left:72px}
+  #menu{position:fixed;left:20px;top:23px;z-index:3;font:400 17px Georgia,serif}
+  #menu summary{width:40px;height:40px;display:grid;place-content:center;gap:5px;cursor:pointer;
+    list-style:none;border-radius:10px;background:#03233bd9;border:1px solid #bfeaff59}
+  #menu summary::-webkit-details-marker{display:none}
+  #menu summary span{width:20px;height:2px;border-radius:2px;background:#eaf8ff}
+  #menu nav{margin-top:8px;min-width:190px;padding:6px;border-radius:12px;
+    background:#03233bf2;border:1px solid #bfeaff59}
+  #menu a{display:block;padding:10px 14px;border-radius:8px;color:#eaf8ff;text-decoration:none}
+  #menu a[href]:hover, #menu a:focus-visible{background:#bfeaff26}
+  #menu a:not([href]){opacity:.45;cursor:default}
+</style>
+<details id="menu">
+  <summary aria-label="Abrir menú"><span></span><span></span><span></span></summary>
+  <nav>
+    <a>Main (próximamente)</a>
+    <a href="https://kronoku.github.io/">Atunes</a>
+    <a href="https://kronoku.github.io/PatoPagWeb/">Pato</a>
+    <a href="https://kronoku.github.io/AstralDogmaPagWeb/">Astral Dogma</a>
+  </nav>
+</details>
+<script>
+  const menu = document.getElementById('menu');
+  // que los clics del menú no disparen el limón ni los cañones
+  menu.addEventListener('click', e => e.stopPropagation());
+  // se cierra al tocar afuera o con Esc
+  addEventListener('pointerdown', e => { if(!menu.contains(e.target)) menu.open = false; });
+  addEventListener('keydown', e => { if(e.key === 'Escape') menu.open = false; });
+</script>
 </html>
