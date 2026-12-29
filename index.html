@@ -19,12 +19,19 @@
   .opciones :is(a,button):is(:hover,:focus-visible){color:var(--luz);padding-left:42px;outline:none;text-shadow:0 0 12px #fff8}
   .opciones :is(a,button):is(:hover,:focus-visible)::before{content:"";position:absolute;left:8px;top:50%;width:11px;height:11px;margin-top:-6px;background:var(--luz);transform:rotate(45deg);box-shadow:0 0 12px #fff}
   #menu{position:fixed;left:20px;top:20px;z-index:3;font-size:17px}
-  #menu summary{width:40px;height:40px;display:grid;place-content:center;gap:5px;cursor:pointer;list-style:none;border:1px solid var(--linea);border-radius:10px;background:#000c}
+  #menu > summary{width:40px;height:40px;display:grid;place-content:center;gap:5px;cursor:pointer;list-style:none;border:1px solid var(--linea);border-radius:10px;background:#000c}
+  #menu summary{list-style:none;cursor:pointer}
   #menu summary::-webkit-details-marker{display:none}
-  #menu summary span{width:20px;height:2px;background:var(--luz)}
+  #menu > summary span{width:20px;height:2px;background:var(--luz)}
   #menu nav{margin-top:8px;min-width:200px;padding:6px;border:1px solid var(--linea);border-radius:12px;background:#000f}
-  #menu a{display:block;padding:10px 14px;border-radius:8px;color:var(--luz);text-decoration:none}
-  #menu a:hover,#menu a:focus-visible{background:#ffffff1f}
+  #menu a,#menu nav summary{display:block;padding:10px 14px;border-radius:8px;color:var(--luz);text-decoration:none}
+  #menu :is(a,nav summary):is(:hover,:focus-visible){background:#ffffff1f;outline:none}
+  #menu nav summary{display:flex;justify-content:space-between;align-items:center}
+  #menu nav summary::after{content:"";width:7px;height:7px;margin:0 4px 4px 0;border:solid var(--luz);border-width:0 1.5px 1.5px 0;transform:rotate(45deg);transition:transform .2s}
+  #menu nav [open] > summary::after{margin-bottom:-4px;transform:rotate(-135deg)}
+  #menu nav details a{margin-left:14px;padding-left:16px;border-left:1px solid var(--linea);border-radius:0 8px 8px 0}
+  #khaos{position:fixed;left:20px;bottom:20px;z-index:2;padding:8px 0;font-size:17px;color:var(--gris);text-decoration:none;transition:color .2s}
+  #khaos:is(:hover,:focus-visible){color:var(--luz);outline:none;text-shadow:0 0 12px #fff8}
   dialog{width:min(520px,88vw);max-height:80vh;box-sizing:border-box;padding:28px;background:#050505;color:var(--luz);border:1px solid var(--luz);outline:4px solid #000;box-shadow:0 0 50px #fff3}
   dialog::backdrop{background:#000b}
   dialog h2{margin:0 0 12px;font-size:28px}
@@ -33,7 +40,7 @@
   dd{margin:0;color:var(--gris);text-align:right}
   dialog button{font:inherit;padding:6px 22px;background:var(--luz);border:0;cursor:pointer}
   @media (max-width:760px){
-    main{left:0;right:0;top:auto;bottom:3vh;transform:none;display:flex;flex-direction:column;align-items:center}
+    main{left:0;right:0;top:auto;bottom:72px;transform:none;display:flex;flex-direction:column;align-items:center}
     h1{margin-bottom:6px}
     .opciones{align-items:center}
     .opciones a,.opciones button{font-size:20px;padding-block:5px;padding-right:30px}
@@ -42,7 +49,7 @@
 </style>
 </head>
 <body>
-<canvas role="img" aria-label="Logo de Kronoku: un filo de luz sobre el agua, con un mundo que gira a su alrededor, entre pétalos que caen"></canvas>
+<canvas role="img" aria-label="Logo de Kronoku: una katana de luz clavada en el agua, dentro de un anillo con un remolino de luz y un mundo que gira, entre pétalos que caen"></canvas>
 
 <details id="menu">
   <summary aria-label="Abrir menú"><span></span><span></span><span></span></summary>
@@ -50,9 +57,14 @@
     <a href="./">Home</a>
     <a href="Atunes.html">Atunes</a>
     <a href="Patos.html">Patos</a>
-    <a href="https://astralkhaos.github.io/">Astral Khaos</a>
+    <details>
+      <summary>Programas</summary>
+      <!-- para agregar otro programa, copia esta línea -->
+      <a href="https://github.com/Kronoku/TranslateScreen">TranslateScreen</a>
+    </details>
   </nav>
 </details>
+<a id="khaos" href="https://astralkhaos.github.io/">Astral Khaos</a>
 <main>
   <h1>Kronoku</h1>
  
@@ -66,7 +78,7 @@ let W, H, D, agua, cx, L, R;
 // Todo está en un lienzo imaginario de 1000 x 1000. El agua queda en y = 704.
 const PI = Math.PI, TAU = PI*2, NARANJA = '#fc5e03', CELESTE = '#03adfc';
 const {sin, cos, abs, min, max, hypot, exp} = Math;
-const K = .88, AGUA = 704.2, GIRO = .24;             // escala interior, línea del agua, inclinación de la K
+const K = .88, AGUA = 704.2, GIRO = .24;             // escala interior, línea del agua, inclinación de la katana
 const ANILLO = {a:441, b:88, g:-.325}, MUNDO = {x:-318, y:162.7, r:53};
 const lim = (v,a,b) => max(a, min(b, v));
 const gris = v => { v = Math.round(v*255); return `rgb(${v},${v},${v})`; };
@@ -91,6 +103,12 @@ function trazoVivo(g, p, grosor, brillo){
     figura(g, [[p[i][0]+n[i][0]*a,p[i][1]+n[i][1]*a],[p[j][0]+n[j][0]*b,p[j][1]+n[j][1]*b],[p[j][0]-n[j][0]*b,p[j][1]-n[j][1]*b],[p[i][0]-n[i][0]*a,p[i][1]-n[i][1]*a]], gris(brillo(i/m)));
   }
 }
+// trazo que nace y se apaga poco a poco
+function trazoLuz(g, p, grosor, fuerza){
+  const n = normales(p), m = p.length-1;
+  for(let i=0;i<m;i++){ const a = grosor(i/m)/2, b = grosor((i+1)/m)/2, j = i+1;
+    figura(g, [[p[i][0]+n[i][0]*a,p[i][1]+n[i][1]*a],[p[j][0]+n[j][0]*b,p[j][1]+n[j][1]*b],[p[j][0]-n[j][0]*b,p[j][1]-n[j][1]*b],[p[i][0]-n[i][0]*a,p[i][1]-n[i][1]*a]], `rgba(255,255,255,${min(1,fuerza((i+.5)/m))})`); }
+}
 function disco(g,x,y,r,color){ g.fillStyle = color || '#fff'; g.beginPath(); g.arc(x,y,r,0,TAU); g.fill(); }
 function hoja(g,x,y,s,giro,color,a,ancho=.42){
   g.save(); g.translate(x,y); g.rotate(giro); g.globalAlpha *= a; g.fillStyle = color; g.beginPath(); g.moveTo(0,-s);
@@ -98,17 +116,29 @@ function hoja(g,x,y,s,giro,color,a,ancho=.42){
 }
 function borrar(g,fn){ g.save(); g.globalCompositeOperation = 'destination-out'; fn(); g.restore(); }
 
-// La K: [v = a lo largo del filo, o = hacia los lados]
-const filo = (v,o) => { const t = v/800; return [-870+(800+o)*cos(t), (800+o)*sin(t)]; };
-const anchoFilo = (f => v => f(v) + 1.5*exp(-((v/120)**2)))(curva([-372,-250,-120,0,110,200,262,330],[.2,2.2,4.2,5.3,4.7,2.9,1.7,.6]));
-const CORTE = 134, corte = v => anchoFilo(v)*lim(v/CORTE,-1,1), abre = v => 2.4*exp(-((v/165)**2));
+// La katana: [v = a lo largo del filo, o = hacia los lados]. Punta en el agua, mango arriba
+const CURVA = 1500, ANCHO = 1.12;                    // curva: más alto = más recta · ancho: grosor de la hoja
+const filo = (v,o) => { const t = v/CURVA; return [-70-CURVA+(CURVA+o)*cos(t), (CURVA+o)*sin(t)]; };
+const GUARDA = -206, POMO = -372;
+// la punta queda justo donde la hoja toca el agua
+const PUNTA = (() => { let v = 200; while(v < 330){ const [a,b] = filo(v,0); if(a*sin(GIRO)+b*cos(GIRO) > (AGUA-500)/K+3) break; v++; } return v; })();
+const ENTRA = (([a,b]) => 500+K*(a*cos(GIRO)-b*sin(GIRO)))(filo(PUNTA-3,0));
+const media = v => (6.1+1.5*(PUNTA-v)/(PUNTA-GUARDA))*ANCHO;                                   // medio ancho de la hoja
+const orilla = v => { const k = lim((PUNTA-v)/34,0,1); return media(v)*(1-2*(1-k)**1.9); };    // el lado que corta, redondeado hacia la punta
 
-// rayos de la K: ángulo, largo, grosor, brillo
-const RAYOS = [[-.852,324,4.8,.345],[-.74,361,3.5,.228],[-.721,301,3.1,.327],[-.747,389,4.5,.448],[-.782,401,4.4,.265],[-.761,461,2.7,.271],[-.752,389,3.4,.397],[-.749,412,3,.209],
-               [.747,366,2.3,.358],[.79,337,4.5,.244],[.685,325,4.3,.41],[.712,340,5.1,.212],[.794,285,3.5,.224],[.718,270,5.1,.26],[.725,286,4,.238],[.782,338,4.6,.34]];
-// chispitas del corte: a lo largo, a lo ancho, tamaño, giro, brillo
-const CHISPITAS = [[-27,-19,4.2,.29,.97],[15,9,3.7,-.51,.63],[-2,11,4.5,-.13,.9],[-14,16,4.8,.2,.82],[26,-20,3.6,-.46,.92],[-50,-12,5.4,.02,.69],[1,20,2,-.24,.91],[-25,-19,3.7,-.08,.67],[-9,23,2.3,.24,.63],
-                   [-3,-12,3.9,-.37,.84],[6,-41,1.2,0,.62],[0,15,4.6,-.25,.83],[16,18,3.6,.23,.74],[19,-15,3.5,-.28,.88],[15,31,2.3,.36,.94],[34,-15,4.7,-.24,.69],[-4,-10,2.9,-.13,.83]];
+// remolino de luz acostado dentro del anillo, girando alrededor de la katana
+const GIROS = (() => {
+  let n = 77; const az = (a=0,b=1) => { n = (n*16807)%2147483647; return a+(b-a)*(n/2147483647); }; for(let i=0;i<9;i++) az();
+  const L = [];
+  for(let i=0;i<62;i++){
+    const s = .13+.76*az()**1.1, medio = az()<.68 ? az(-1.1,1.1) : az(0,TAU), largo = az(.8,2.1), ancho = az()<.2 ? az(4,8) : az(1,3.2);
+    const lado = .30+.70*(.5+.5*cos(medio)), f = az(.35,1)*lado*(1.12-s)*.8;
+    // las vueltas chicas rodean la katana; las grandes se acercan a la forma del anillo
+    L.push({f, ancho:ancho*(.6+.6*s), p:serie(60, u => { const t = medio+(u-.5)*largo, q = s*(1.03-.06*u), g = ANILLO.g, x = ANILLO.a*.97*q*cos(t), y = ANILLO.b*.97*q*sin(t); return [-77*(1-q)+x*cos(g)-y*sin(g), 23*(1-q)+x*sin(g)+y*cos(g)]; })});
+  }
+  return L;
+})();
+
 // pétalos: x, y, tamaño, giro, brillo, color
 const HOJAS = [[228,-96,12.3,-1.35,.74,'#fff'],[-187,104,16.5,.25,.97,'#fff'],[294,174,19.1,.65,1,CELESTE],[-218,-229,16.1,.93,1,NARANJA],[-329,-101,13.5,-.28,.81,'#fff'],[92,-264,9.9,.54,.61,'#fff']];
 
@@ -155,36 +185,33 @@ function prepararLogo(px){
   }
   const escena = lienzo(px), g = escena.getContext('2d'), aros = lienzo(px), h = aros.getContext('2d');
 
-  // líneas finas que acompañan al filo, más tenues lejos de la luz
-  pon(g, K, c => { c.beginPath(); c.arc(0,0,386,0,TAU); c.clip(); c.rotate(GIRO);
-    for(const [o,w,a] of [[17,3.2,.4],[33,1.6,.22]]){ c.globalAlpha = a; trazo(c, serie(200, u => filo((u*2-1)*387,o)), u => w*sin(u*PI)**1.7+.2); } }, [[10,.55],[46,.5]]);
-  g.save(); centro(g,1); g.globalCompositeOperation = 'destination-in';
-  const f = g.createRadialGradient(-59.8,-14.6,0,-59.8,-14.6,480); for(let i=0;i<=10;i++) f.addColorStop(i/10, `rgba(0,0,0,${.36+.64*exp(-((i*48/205)**2))})`);
-  g.fillStyle = f; g.fillRect(-500,-500,1000,1000); g.restore();
+  // remolino: solo su resplandor, sin orillas duras
+  for(const tanda of [0,1]) pon(g, K, c => GIROS.forEach((h,i) => { if(i%2 === tanda)
+    trazoLuz(c, h.p, u => h.ancho*sin(u*PI)**1.2+.05, u => h.f*sin(u*PI)**1.3); }), [[.9,.75],[3.5,.6],[12,.55],[34,.4]], 0, true);
 
-  // el anillo: un solo trazo que pasa por detrás y por delante de la K
+  // el anillo: un solo trazo que pasa por detrás y por delante de la katana
   const anillo = (c,t0,t1) => { let tramo = []; const pinta = () => { if(tramo.length > 2){ const T = tramo, m = T.length-1, k = u => { const q = .5+.5*sin(T[Math.round(u*m)]); return q*q*(3-2*q); };
       trazoVivo(c, T.map(t => enElipse(ANILLO,t)), u => 2.3+1.1*k(u), u => .58+.42*k(u)); } tramo = []; };
     for(let i=0;i<=420;i++){ const t = t0+(t1-t0)*i/420, q = t > PI ? t-TAU : t; if(q > ROTO[0]+.012 && q < ROTO[1]-.012) pinta(); else tramo.push(t); } pinta(); };
   pon(g, K, c => anillo(c, PI-.01, TAU+.01), [[6,.42]]);
 
-  // los dos palitos de la K: luz que nace en el corte y se apaga
-  pon(g, K, c => { for(const [a,l,w,b] of RAYOS){
-      const p = [[-70,0]], n = 60; for(let i=1;i<=n;i++){ const th = a+Math.sign(a)*.62*(i/n-.42), q = p[i-1]; p.push([q[0]+cos(th)*l/n, q[1]+sin(th)*l/n]); }
-      const d = c.createLinearGradient(...p[0],...p[n]); for(const [o,v] of [[0,min(1,b*2.6)],[.16,min(1,b*1.55)],[.5,b*.62],[1,0]]) d.addColorStop(o,`rgba(255,255,255,${v})`);
-      trazo(c, p, u => w*(u+.1)**.8, d); } }, [[9,.32],[38,.16]], GIRO);
-
-  // el palo largo, recién cortado en dos
+  // la hoja: oscura por dentro, con las orillas encendidas
   const lado = (v0,v1,fn) => serie(260, u => { const v = v0+(v1-v0)*u; return filo(v, fn(v)); });
-  g.save(); centro(g,K); g.rotate(GIRO); borrar(g, () => figura(g, [...lado(-CORTE,CORTE,v => anchoFilo(v)*.9), ...lado(CORTE,-CORTE,v => -anchoFilo(v)*.9)])); g.restore();
+  const claro = (c,v0,v1,...p) => { const d = c.createLinearGradient(...filo(v0,0),...filo(v1,0)); for(const [o,l,a=1] of p) d.addColorStop(o,`rgba(${l*255|0},${l*255|0},${l*255|0},${a})`); return d; };
+  g.save(); centro(g,K); g.rotate(GIRO); borrar(g, () => figura(g, [...lado(POMO,PUNTA,v => 8.5), ...lado(PUNTA,POMO,v => -8.5)])); g.restore();
   pon(g, K, c => {
-    const abajo = v => v < -CORTE ? -anchoFilo(v) : min(corte(v)+1.5*lim((v+CORTE)/16,0,1), anchoFilo(v));
-    const arriba = v => v > CORTE ? anchoFilo(v) : max(corte(v)-1.5*lim((CORTE-v)/16,0,1), -anchoFilo(v));
-    figura(c, [...lado(-372,CORTE,v => anchoFilo(v)+abre(v)), ...lado(CORTE,-372,v => abajo(v)+abre(v))]);
-    figura(c, [...lado(-CORTE,330,v => arriba(v)-abre(v)), ...lado(330,-CORTE,v => -anchoFilo(v)-abre(v))]);
-  }, [[6,.36]], GIRO);
-  pon(g, K, c => trazo(c, serie(120, u => { const v = (u*2-1)*CORTE; return filo(v,corte(v)); }), u => 2.6*sin(u*PI)**.7), [[1,.4],[5,.6],[14,1.3]], GIRO, true);
-  halo(g,-70,0,8,16,.3,1.7,GIRO); halo(g,-70,0,34,90,.13,1.5,GIRO); halo(g,-70,0,100,140,.05,1.5,GIRO);
+    figura(c, [...lado(GUARDA,PUNTA,orilla), ...lado(PUNTA,GUARDA,v => min(orilla(v)-1, media(v)*.42))], claro(c,GUARDA,PUNTA,[0,.86],[.42,1],[1,.92]));
+    trazo(c, lado(GUARDA,PUNTA-6,v => -media(v)+.8), () => 1.7, '#bdbdbd');
+  }, [[5,.45],[16,.35]], GIRO);
+  // guarda: un arito como la órbita del mundo
+  const [gx,gy] = filo(GUARDA,0), ga = GUARDA/CURVA;
+  g.save(); centro(g,K); g.rotate(GIRO); g.translate(gx,gy); g.rotate(ga); g.scale(1,.24); borrar(g, () => disco(g,0,0,33)); g.restore();
+  pon(g, K, c => { c.translate(gx,gy); c.rotate(ga); trazo(c, serie(120,u => [29*cos(u*TAU), 6.6*sin(u*TAU)]), u => 2.2+1.6*(.5+.5*sin(u*TAU)));
+    c.globalAlpha = .9; c.scale(1,.24); disco(c,0,0,11*ANCHO); }, [[6,.5]], GIRO);
+  // mango: luz que se pierde hacia arriba
+  const m0 = GUARDA-9, alto = POMO-30, mango = v => 6.4*ANCHO*max(0,(v-alto)/(m0-alto))**.6;
+  pon(g, K, c => figura(c, [...lado(m0,alto,mango), ...lado(alto,m0,v => -mango(v))], claro(c,m0,alto,[0,1],[.45,1,.6],[1,1,0])), [[6,.34]], GIRO);
+  halo(g,-70,0,10,30,.22,1.7,GIRO); halo(g,-70,0,34,100,.15,1.5,GIRO); halo(g,-70,0,100,150,.055,1.5,GIRO);
 
   g.save(); centro(g,K); borrar(g, () => trazo(g, serie(200, u => enElipse(ANILLO,u*PI)), u => 11.4*min(1,sin(u*PI)*3))); g.restore();
   pon(g, K, c => anillo(c,0,PI), [[6,.42]]);
@@ -224,11 +251,6 @@ function dibujarLogo(c, x, y, L, t){
   // astillas del anillo, flotando apenas
   ASTILLAS.forEach((a,i) => { g.save(); g.translate(sin(t*.7+i*1.9)*a.mueve, cos(t*.6+i*2.3)*a.mueve); figura(g,a.pts,gris(a.luz)); g.restore(); });
   HOJAS.forEach(([a,b,s,r,l,col],i) => hoja(g, a+sin(t*.5+i*2)*3, b+cos(t*.4+i)*4, s, r+sin(t*.6+i*1.7)*.12, col, l));
-  // chispitas que saltan del corte
-  g.save(); g.rotate(GIRO);
-  CHISPITAS.forEach(([v,o,s,r,l],i) => { const q = .5+.5*sin(t*1.7+i*2.4), [a,b] = filo(v+q*3, o*(1+q*.12)), n = v/800+r, dx = -sin(n), dy = cos(n);
-    g.globalAlpha = l*(.55+.45*q); figura(g, [[a-dx*s,b-dy*s],[a+dy*s*.24,b-dx*s*.24],[a+dx*s,b+dy*s],[a-dy*s*.24,b+dx*s*.24]]); });
-  g.restore(); g.globalAlpha = 1;
   // aros del mundo, girando
   g.save(); g.translate(MUNDO.x,MUNDO.y); g.rotate(-.3);
   for(const [r,a,b,w,vel,pa,pr,col] of [[30.9,.6,4.6,1.9,.22,.45,2.1,NARANJA],[38.3,3.5,7.6,1.45,-.15,7.75,1.5,CELESTE],[45.5,5.2,8.9,1.05,.1,5.1,1.3,'#fff']]){
@@ -245,7 +267,7 @@ function dibujarLogo(c, x, y, L, t){
     c.save(); c.translate(sin(d*.42+.6*sin(d*.13)+t*1.4)*(.8+d*.045)*k, (AGUA+d+2)*k); c.scale(1,-1); c.drawImage(vivo, 0, sy*e, px, 2/.62*e, 0, 0, L, 2.2*k); c.restore();
   }
   // ondas que nacen donde el filo toca el agua
-  c.globalAlpha = 1; c.beginPath(); c.rect(0,(AGUA-.8)*k,L,L); c.clip(); c.translate(345.5*k,(AGUA+3)*k); c.scale(k,k);
+  c.globalAlpha = 1; c.beginPath(); c.rect(0,(AGUA-.8)*k,L,L); c.clip(); c.translate(ENTRA*k,(AGUA+3)*k); c.scale(k,k);
   for(let i=0;i<5;i++){ const u = (i/5+t*.045)%1, r = 18+360*u**1.15; c.globalAlpha = .95*(1-u)**.9*min(1,u*9);
     trazo(c, serie(80, q => { const n = -.05+(PI+.1)*q; return [r*cos(n), r*.24*sin(n)+u*9]; }), q => (3.3-2.3*u)*sin(q*PI)**.6+.15); }
   c.globalAlpha = 1;
