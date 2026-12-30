@@ -1,9 +1,10 @@
 // Menú de todas las páginas. Lo que cambies aquí cambia en todas.
 
 const PAGINAS = [            // nombre, carpeta
-  ['Home',   ''],
-  ['Atunes', 'Atunes/'],
-  ['Patos',  'Patos/'],
+  ['Home',        ''],
+  ['Atunes',      'Atunes/'],
+  ['Patos',       'Patos/'],
+  ['FightKnight', 'FightKnight/'],
 ];
 const PROGRAMAS = [          // nombre, enlace
   ['TranslateScreen', 'https://github.com/Kronoku/TranslateScreen'],
