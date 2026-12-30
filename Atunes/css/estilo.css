@@ -1,0 +1,19 @@
+:root{--menu-texto:#eaf8ff; --menu-borde:#bfeaff59; --menu-boton:#03233bd9; --menu-fondo:#03233bf2; --menu-encima:#bfeaff26; --menu-arriba:23px}
+html,body{margin:0;height:100%;overflow:hidden;background:#032a45}
+canvas{display:block;width:100%;height:100%}
+canvas{opacity:0;transition:opacity .9s} .lista canvas{opacity:1}   /* la escena aparece suave */
+h1{position:fixed;left:72px;top:8px;color:#f2fbff;z-index:1;text-shadow:0 1px 3px #022b46,0 0 14px #022b46cc;font:400 28px Georgia,serif}
+#name{position:fixed;left:0;top:0;z-index:2;padding:5px 16px 6px;border-radius:99px;pointer-events:none;
+  font:400 20px Georgia,serif;color:#eaf8ff;background:#03233bd9;border:1px solid #bfeaff59;
+  opacity:0;transition:opacity .2s;white-space:nowrap}
+#name.on{opacity:1}
+#menu{font-family:Georgia,serif}
+
+/* "Astral Khaos" está grabado en la arena (carveName, en js/fondo.js); esto es solo la zona que se toca */
+#khaos{left:var(--kx);bottom:var(--kb);width:var(--kw);height:var(--kh);z-index:3;padding:0;color:transparent;font-size:12px;overflow:hidden;border-radius:50%;
+  opacity:0;transition:opacity .3s;background:radial-gradient(closest-side,#fff6dc59,#fff6dc00)}
+#khaos:is(:hover,:focus-visible){opacity:1;color:transparent;text-shadow:none}
+
+/* al entrar a la niebla se esconden los textos */
+h1,#menu{transition:opacity .4s}
+.entra :is(h1,#menu,#khaos){opacity:0;pointer-events:none}

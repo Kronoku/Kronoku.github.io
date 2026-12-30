@@ -1,0 +1,28 @@
+/* Menú y enlace a Astral Khaos: los usan todas las páginas.
+   Cada página puede cambiar estos colores en su propio estilo.css */
+:root{
+  --menu-texto:#f5f5f2; --menu-borde:#f5f5f240; --menu-boton:#000c; --menu-fondo:#000f;
+  --menu-encima:#ffffff1f; --menu-marca:#03adfc; --menu-arriba:20px;
+}
+#menu{position:fixed;left:20px;top:var(--menu-arriba);z-index:3;font-size:17px;font-weight:400}
+#menu summary{list-style:none;cursor:pointer}
+#menu summary::-webkit-details-marker{display:none}
+#menu > summary{width:40px;height:40px;display:grid;place-content:center;gap:5px;border:1px solid var(--menu-borde);border-radius:10px;background:var(--menu-boton)}
+#menu > summary span{width:20px;height:2px;border-radius:2px;background:var(--menu-texto)}
+#menu nav{margin-top:8px;min-width:200px;padding:6px;border:1px solid var(--menu-borde);border-radius:12px;background:var(--menu-fondo)}
+#menu a,#menu nav summary{display:block;padding:10px 14px;border-radius:8px;color:var(--menu-texto);text-decoration:none}
+
+/* la página donde estás */
+#menu [aria-current]{display:flex;justify-content:space-between;align-items:center;background:color-mix(in srgb,var(--menu-marca) 18%,transparent)}
+#menu [aria-current]::after{content:"";width:7px;height:7px;margin-right:4px;border-radius:50%;background:var(--menu-marca);box-shadow:0 0 8px var(--menu-marca)}
+#menu :is(a,nav summary):is(:hover,:focus-visible){background:var(--menu-encima);outline:none}
+
+/* submenú de Programas */
+#menu nav summary{display:flex;justify-content:space-between;align-items:center}
+#menu nav summary::after{content:"";width:7px;height:7px;margin:0 4px 4px 0;border:solid var(--menu-texto);border-width:0 1.5px 1.5px 0;transform:rotate(45deg);transition:transform .2s}
+#menu nav [open] > summary::after{margin-bottom:-4px;transform:rotate(-135deg)}
+#menu nav details a{margin-left:14px;padding-left:16px;border-left:1px solid var(--menu-borde);border-radius:0 8px 8px 0}
+
+/* Astral Khaos, abajo a la izquierda */
+#khaos{position:fixed;left:20px;bottom:20px;z-index:2;padding:8px 0;font-size:17px;color:#8d8d8d;text-decoration:none;transition:color .2s}
+#khaos:is(:hover,:focus-visible){color:#f5f5f2;outline:none;text-shadow:0 0 12px #fff8}

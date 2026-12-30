@@ -1,36 +1,3 @@
-<!doctype html>
-<html lang="es">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Patos | Kronoku</title>
-<link rel="icon" href="logo.png">
-<style>
-  html,body{margin:0;height:100%;overflow:hidden;background:#000;color:#fff;font-family:Georgia,serif}
-  canvas{position:fixed;inset:0;width:100%;height:100%;cursor:pointer}
-  h1{position:fixed;left:0;right:0;bottom:6vh;margin:0;padding:0 20px;text-align:center;font-weight:400;font-size:clamp(22px,4vw,40px);text-shadow:0 0 18px #ffd23f;pointer-events:none}
-  #menu{position:fixed;left:20px;top:20px;z-index:3;font-size:17px}
-  #menu summary{width:40px;height:40px;display:grid;place-content:center;gap:5px;cursor:pointer;list-style:none;border:1px solid #fff4;border-radius:10px;background:#000c}
-  #menu summary::-webkit-details-marker{display:none}
-  #menu summary span{width:20px;height:2px;background:#fff}
-  #menu nav{margin-top:8px;min-width:190px;padding:6px;border:1px solid #fff4;border-radius:12px;background:#000f}
-  #menu a{display:block;padding:10px 14px;border-radius:8px;color:#fff;text-decoration:none}
-  #menu a:hover,#menu a:focus-visible{background:#fff2}
-</style>
-</head>
-<body>
-<canvas aria-label="Animación de carga con un pato de hule entre anillos de energía"></canvas>
-<details id="menu">
-  <summary aria-label="Abrir menú"><span></span><span></span><span></span></summary>
-  <nav>
-    <a href="./">Main</a>
-    <a href="Atunes.html">Atunes</a>
-    <a href="Patos.html">Patos</a>
-    <a href="https://kronoku.github.io/AstralDogmaPagWeb/">Astral Dogma</a>
-  </nav>
-</details>
-<h1>En construcción por Kronoku</h1>
-<script>
 const cv = document.querySelector('canvas'), c = cv.getContext('2d');
 const calma = matchMedia('(prefers-reduced-motion: reduce)').matches ? .25 : 1;
 let W, H;
@@ -121,9 +88,3 @@ function cuadro(ahora){
   requestAnimationFrame(cuadro);
 }
 requestAnimationFrame(cuadro);
-const menu = document.getElementById('menu');
-addEventListener('pointerdown', e => { if(!menu.contains(e.target)) menu.open = false; });
-addEventListener('keydown', e => { if(e.key === 'Escape') menu.open = false; });
-</script>
-</body>
-</html>

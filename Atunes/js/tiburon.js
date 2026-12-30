@@ -1,0 +1,151 @@
+// El tiburón ballena, y lo que pasa con cada clic
+
+// Pasa al fondo cada 5 minutos, o al darle clic al limón.
+const WHALE_EVERY = 5*60*1000, WHALE_CROSS = 55;   // milisegundos entre pasadas, segundos en cruzar
+const WHALE_REST = 30*1000;                        // espera del limón desde que el tiburón se va
+const WP = [[0,0,0],[.0025,.018,.02],[.01,.029,.036],[.03,.042,.056],[.07,.056,.075],[.15,.074,.096],[.28,.087,.106],[.42,.08,.09],
+            [.58,.055,.058],[.72,.034,.034],[.81,.019,.019],[.86,.012,.012],[.9,.0008,.0008]];
+const wArc = arcOf(WP,.9), wMouth = s => -.2*s-7*s*s, wLift = s => .017*Math.exp(-((s/.075)**2));   // boca al frente, cabeza plana arriba
+const EYE_S = .084, EYE_V = .03;                    // ojo al nivel de la comisura de la boca
+const wWide = s => .5+.17*Math.exp(-(((s-.05)/.09)**2));
+const wScene = new THREE.Scene();
+wScene.fog = new THREE.Fog(0x105c8c, 0, 5000);      // la distancia lo tiñe de azul
+wScene.add(new THREE.HemisphereLight(0xd8f4ff, 0x0d3a58, .95));
+const wSun = new THREE.DirectionalLight(0xe8fbff, .6); wSun.position.set(.25,1,.55); wScene.add(wSun);
+let whale = null, nextWhale = WHALE_EVERY, whaleDir = -1;
+
+function* whaleSkin(){
+  const w = 4096, h = 1024, k = layer(w,h), q = k.getContext('2d'), img = q.createImageData(w,h), px = img.data;
+  for(let j=0;j<h;j++){ if(j%4===0) yield; for(let i=0;i<w;i++){          // lomo oscuro, panza clara
+    const v = 1-j/h*2, n = noise(i*.012,j*.02)*.6+noise(i*.05,j*.07)*.4, o = (j*w+i)*4;
+    const sb = wArc.inv(i/w), edge = -.42+.36*Math.exp(-(((sb-.03)/.13)**2)), b = Math.max(0,Math.min(1,(edge-v+(n-.5)*.2)/.26)), l = .82+n*.34+(Math.random()-.5)*.06, up = Math.max(0,v)*.22;
+    [[50,78,96],[186,206,208]][0].forEach((a,m) => px[o+m] = (a*(1-up)*(1-b)+[176,198,202][m]*b)*l); px[o+3] = 255;
+  } }
+  yield;
+  q.putImageData(img,0,0);
+  const X = s => wArc.at(s)*w, Y = v => (1-v)*h/2;
+  const dot = (s,v,r,a) => { const [t,b] = profile(s,WP), e = Math.sqrt(Math.max(.12,1-v*v));
+    q.fillStyle = `rgba(226,244,240,${a})`; q.beginPath();
+    q.ellipse(X(s), Y(v), r/wArc.total*w, Math.min(60, r/(v>0?t:b)*h/2*e), 0, 0, 7); q.fill(); };
+  // quillas a lo largo del cuerpo
+  for(const v of [.86,.6,.33,.08]){
+    for(const [o,col,lw] of [[4,'#0a1c2a88',7],[-3,'#b9dbe044',4]]){
+      q.beginPath(); for(let s=.17;s<=.86;s+=.01) q.lineTo(X(s),Y(v-Math.max(0,s-.5)*v*.5)+o); q.strokeStyle = col; q.lineWidth = lw; q.stroke(); } }
+  // tablero: columnas de manchas alternadas con rayas verticales
+  for(let s=.245,n=0;s<.86;s+=.0155,n++){
+    const fade = 1-Math.max(0,s-.62)*1.6;
+    if(n%2){ q.strokeStyle = `rgba(214,238,236,${.34*fade})`; q.lineWidth = 9; q.beginPath();
+      for(let v=.98;v>-.12-noise(n*3.7,2)*.25;v-=.05) q.lineTo(X(s+(noise(n*5,v*4)-.5)*.006),Y(v)); q.stroke(); }
+    else for(let v=.93;v>-.4;v-=.205) if(noise(n*2.3,v*9)>.16)
+      dot(s+rand(-.002,.002), v+rand(-.035,.035), Math.min(.0036-Math.max(0,-v)*.0034, profile(s,WP)[0]*.062)*rand(.75,1.2), .88*fade);
+  }
+  // cabeza: muchas manchas pequeñas sin encimarse, lejos de la boca y del ojo
+  const used = [];
+  for(let i=0;i<14000 && used.length<900;i++){
+    if(i%200===0) yield;
+    const s = .007+Math.random()*.23, v = rand(-.36+.33*Math.exp(-(((s-.03)/.13)**2)),.97), [a,b] = profile(s,WP), h = v>0?a:b, y = Math.asin(v)*h, r = rand(.0009,.0017)*(.8+s*2);
+    const m = (v-wMouth(s))*h; if(s<.062 && m<.0085) continue;
+    if(Math.hypot(s-EYE_S,(v-EYE_V)*.06) < .0105 || Math.hypot(s-.114,(v-.07)*.066) < .006) continue;
+    const l = wArc.at(s)*wArc.total; if(used.some(p => Math.hypot(p[0]-l,p[1]-y) < (p[2]+r)*1.4)) continue;
+    used.push([l,y,r]); dot(s,v,r,rand(.55,.9));
+  }
+  // branquias, ojo y boca
+  for(let i=0;i<5;i++){ const s = .183+i*.0135; for(const [o,col,lw] of [[0,'#06131dcc',9],[8,'#a9ccd255',4]]){
+    q.beginPath(); q.moveTo(X(s)+o,Y(.42)); q.quadraticCurveTo(X(s+.012)+o,Y(0),X(s-.002)+o,Y(-.42)); q.strokeStyle = col; q.lineWidth = lw; q.stroke(); } }
+  // piel más oscura alrededor del ojo, labios y narina
+  { const ex = X(EYE_S), ey = Y(EYE_V), g = q.createRadialGradient(ex,ey,8,ex,ey,62); g.addColorStop(0,'#071521dd'); g.addColorStop(.5,'#0c2333aa'); g.addColorStop(1,'#0c233300');
+    q.save(); q.translate(ex,ey); q.scale(1,1.5); q.translate(-ex,-ey); q.fillStyle = g; q.fillRect(ex-70,ey-70,140,140); q.restore(); }
+  paintMouth(q,X,Y,WP,wMouth,.062,.0042,['#9fbcc4aa','#c9dcdfdd','#02070c']);
+  // espiráculo: el orificio detrás del ojo
+  q.fillStyle = '#9fbcc466'; q.beginPath(); q.ellipse(X(.114),Y(.07),17,19,0,0,7); q.fill();
+  q.fillStyle = '#040b12'; q.beginPath(); q.ellipse(X(.1145),Y(.068),11,13,0,0,7); q.fill();
+  q.fillStyle = '#06121bcc'; q.beginPath(); q.ellipse(X(.0085),Y(.3),12,9,.4,0,7); q.fill();
+  const tx = new THREE.CanvasTexture(k); tx.anisotropy = 8; return tx;
+}
+function whaleFinSkin(){
+  const k = layer(512,512), q = k.getContext('2d'); q.fillStyle = '#466f88'; q.fillRect(0,0,512,512);
+  for(let i=0;i<900;i++){ q.fillStyle = i%2?'#ffffff0c':'#00000016'; q.fillRect(Math.random()*512,Math.random()*512,rand(3,30),rand(2,7)); }
+  for(let i=0;i<46;i++){ q.fillStyle = `rgba(222,242,238,${rand(.35,.8)})`; q.beginPath(); q.arc(rand(12,500),rand(12,500),rand(3,8),0,7); q.fill(); }
+  const tx = new THREE.CanvasTexture(k); tx.wrapS = tx.wrapT = THREE.RepeatWrapping; return tx;
+}
+const wEye = eyeMat('#6f8f98','#41606c',.6);
+function* makeWhale(){
+  const group = new THREE.Group(), phong = o => wetMat({shininess:9, specular:0x1c3440, ...o},460,1.7), add = (g,m) => addPart(group,g,m);
+  const skin = yield* whaleSkin(); yield;
+  add(lathe(WP,.9,wArc,150,112,{wide:wWide, lift:wLift, skin:(s,v) => {
+    if(s > .062) return [1,0];
+    const near = Math.sqrt(1-s/.062), d = v-wMouth(s), h = Math.max(.003,(profile(s,WP)[0]+profile(s,WP)[1])/2);
+    return [1-.1*near*Math.exp(-((d*h/.0046)**2))*Math.min(1,h/.012), d<0 ? .006*near*clamp(-d*h/.004) : 0]; }}), phong({map:skin}));
+  yield;
+  const fm = phong({map:whaleFinSkin()}), pm = wetMat({shininess:6, specular:0x101c24, map:fm.map, color:0x8d9da6},460,.7);
+  yield;
+  const flap = (l,t,th,z,m=fm) => add(blade(l,t,th,{planar:4,z}),m);
+  flap([[-.32,-.006],[-.4,-.045],[-.502,-.205]],[[-.432,.004],[-.462,-.07],[-.512,-.196]],.008);
+  flap([[-.32,.006],[-.385,.06],[-.462,.128]],[[-.432,-.004],[-.437,.05],[-.47,.12]],.008);
+  flap([[.06,-.066],[.004,-.13],[-.034,-.135]],[[-.056,-.048],[-.024,-.09],[-.045,-.126]],.01);
+  flap([[-.17,-.03],[-.2,-.063],[-.224,-.065]],[[-.236,-.02],[-.218,-.043],[-.23,-.059]],.006);
+  flap([[-.08,.044],[-.11,.082],[-.142,.087]],[[-.138,.034],[-.13,.06],[-.149,.081]],.006);
+  flap([[-.2,.026],[-.22,.054],[-.245,.058]],[[-.25,.018],[-.238,.04],[-.25,.053]],.005);
+  for(const side of [-1,1]){
+    flap([[.3,.02],[.215,.05],[.1,.17]],[[.2,.03],[.165,.09],[.085,.16]],.011,(x,y,u) => side*(.045+.15*u),pm);
+    const [t,bt] = profile(EYE_S,WP), y = EYE_V*t+wLift(EYE_S);
+    add(eyeBall(.5-EYE_S,y,side*((t+bt)*wWide(EYE_S)-.0006),.0052,side),wEye);
+  }
+  // rémoras que lo acompañan
+  const rm = phong({color:0x24434f});
+  for(const [x,y,z,l] of [[.12,-.135,.05,.075],[.07,-.158,.02,.06],[-.01,-.128,.05,.085],[.17,-.122,-.02,.06],[-.07,-.142,.01,.055]]){
+    const b = new THREE.SphereGeometry(.5,20,12); b.scale(l,l*.13,l*.1); b.translate(x,y,z); add(b,rm);
+    const f = fin([[-l*.42,0],[-l*.52,-l*.03],[-l*.62,-l*.11],[-l*.55,0],[-l*.62,l*.11],[-l*.52,l*.03]]); f.translate(x,y,z); add(f,rm);
+  }
+  // se sube a la tarjeta gráfica por partes, para que no haya tirón al aparecer
+  for(const m of [skin,fm.map,wEye.map]){ yield; gl.initTexture(m); }
+  yield; wScene.add(group); gl.compile(wScene,cam);
+  yield; if(!veils) makeVeils();
+  yield; gl.compile(enterScene,cam); return group;       // y lo de la puerta, para que no haya tirón al usarla
+}
+function swimWhale(group,t){ bendBody(group, s => (.012+.105*s*s)*Math.sin(t*1.35-s*3.6)); }
+function callWhale(now){ whaleDir *= -1; whale = {k:0, dir:whaleDir, y:.36+Math.random()*.08}; nextWhale = now+WHALE_EVERY; }
+let whaleReady = 0, notice = null, burst = [];
+const onLemon = p => !!p && ((p.x-lemonSpot.x)/lemonSpot.rx)**2 + ((p.y-lemonSpot.y)/lemonSpot.ry)**2 < 1;
+addEventListener('click', e => {
+  const at = {x:e.clientX, y:e.clientY};
+  if(enter) return;
+  if(!onLemon(at)){
+    if(gateReady() && onGate(at)) goIn(); else if(onShip(at)) shoot(); else if(onCastle(at)) openGate();
+    return;
+  }
+  const now = performance.now();
+  if(whale) notice = {text:() => '...', until:now+1800};
+  else if(now < whaleReady) notice = {text:n => `${Math.max(1,Math.ceil((whaleReady-n)/1000))} s`, until:now+1800};
+  else {
+    callWhale(now); notice = null;
+    // el limón suelta burbujas para avisar que funcionó
+    for(let i=0;i<16;i++) burst.push({x:lemonSpot.x+rand(-.6,.6)*lemonSpot.rx, y:lemonSpot.y-rand(0,.5)*lemonSpot.ry, r:rand(2,7), p:Math.random()*7, wait:Math.random()*.9});
+  }
+});
+function drawBurst(dt){
+  for(const b of burst){
+    if((b.wait -= dt) > 0) continue;
+    b.y -= dt*(55+b.r*13); c.drawImage(bub, b.x+Math.sin(t*4+b.p)*6-b.r, b.y-b.r, b.r*2, b.r*2);
+  }
+  burst = burst.filter(b => b.y > -10);
+}
+// el tiburón se arma en pedacitos cuando la pecera ya se ve; si lo llaman antes, entra en cuanto esté listo
+let whaleMesh = null; const whaleWork = makeWhale();
+function buildWhale(){
+  const end = performance.now()+(whale ? 12 : 5);
+  while(!whaleMesh && performance.now() < end){ const r = whaleWork.next(); if(r.done) whaleMesh = r.value; }
+}
+function drawWhale(now,dt){
+  if(!whale && now >= nextWhale) callWhale(now);
+  if(!whale || !whaleMesh) return;
+  const L = Math.max(W*.78, H*.8), run = W+L*1.25;
+  whale.k += dt/WHALE_CROSS; if(whale.k >= 1){ whale = null; whaleReady = now+WHALE_REST; return; }
+  const x = -L*.625+run*whale.k, g = whaleMesh;
+  g.position.set((x-W/2)*whale.dir, H/2-H*(whale.y+Math.sin(t*.22)*.018), 0);
+  g.rotation.set(.1, (whale.dir>0?0:Math.PI)+whale.dir*(.2+Math.sin(t*.17)*.08), Math.cos(t*.22)*.025+.02);
+  g.scale.setScalar(L);
+  swimWhale(g,t);
+  gl.render(wScene,cam);
+  c.globalAlpha = .96; c.drawImage(gl.domElement,0,0,W,H); c.globalAlpha = 1;
+}
