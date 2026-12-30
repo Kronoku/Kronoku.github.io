@@ -2,7 +2,7 @@
 
 // ---------- castillo 3D ----------
 // se modela con volumen real, se hornea una sola vez (color, relieve, sombras y luz de ventanas) y luego se ilumina como todo lo demás
-const CBOX = [-165,-345,330,372], GATE_Z = 80, PITCH = .2, CC = Math.cos(PITCH), CS = Math.sin(PITCH), LAMPS = 60;
+const GATE_Z = 80, PITCH = .27, CGIRO = .56, CLEJOS = 900, CC = Math.cos(PITCH), CS = Math.sin(PITCH), LAMPS = 60;
 const castleMesh = (() => {
   const P = [], N = [], T = [], K = [], C = [], I = [], lamps = [];
   // un vértice: posición, normal, coordenadas de la superficie, clase de material y tinte
@@ -15,7 +15,7 @@ const castleMesh = (() => {
   const disc = (x,z,r,y,k=0) => { const c0 = vert([x,y,z],[0,1,0],[x,z],k); let l; for(let j=0;j<=30;j++){ const a = j/30*Math.PI*2, v = vert([x+Math.sin(a)*r,y,z+Math.cos(a)*r],[0,1,0],[x+Math.sin(a)*r,z+Math.cos(a)*r],k); if(j) I.push(c0,l,v); l = v; } };
   // bloque con giro opcional
   const box = (x0,x1,y0,y1,z0,z1,k=0,rot=0,cx=0,cz=0,t) => { const c = Math.cos(rot), s = Math.sin(rot), W3 = ([x,y,z]) => [cx+x*c+z*s,y,cz-x*s+z*c], D = ([x,y,z]) => [x*c+z*s,y,-x*s+z*c];
-    for(const [n,q,uv] of [[[0,0,1],[[x0,y0,z1],[x1,y0,z1],[x0,y1,z1],[x1,y1,z1]],p=>[p[0]+cx,p[1]]],[[1,0,0],[[x1,y0,z1],[x1,y0,z0],[x1,y1,z1],[x1,y1,z0]],p=>[p[2]+cz,p[1]]],[[-1,0,0],[[x0,y0,z0],[x0,y0,z1],[x0,y1,z0],[x0,y1,z1]],p=>[p[2]+cz,p[1]]],[[0,1,0],[[x0,y1,z1],[x1,y1,z1],[x0,y1,z0],[x1,y1,z0]],p=>[p[0]+cx,p[2]+cz]]]){
+    for(const [n,q,uv] of [[[0,0,-1],[[x1,y0,z0],[x0,y0,z0],[x1,y1,z0],[x0,y1,z0]],p=>[p[0]+cx,p[1]]],[[0,0,1],[[x0,y0,z1],[x1,y0,z1],[x0,y1,z1],[x1,y1,z1]],p=>[p[0]+cx,p[1]]],[[1,0,0],[[x1,y0,z1],[x1,y0,z0],[x1,y1,z1],[x1,y1,z0]],p=>[p[2]+cz,p[1]]],[[-1,0,0],[[x0,y0,z0],[x0,y0,z1],[x0,y1,z0],[x0,y1,z1]],p=>[p[2]+cz,p[1]]],[[0,1,0],[[x0,y1,z1],[x1,y1,z1],[x0,y1,z0],[x1,y1,z0]],p=>[p[0]+cx,p[2]+cz]]]){
       const v = q.map(p => vert(W3(p),D(n),uv(p),k,t)); quad(v[0],v[1],v[2],v[3]); } };
   // adorno plano pegado a una pared: ventana, rosetón, saetera o arco
   const decal = (x,y,z,a,w,h,k,lamp=0) => { const c = Math.cos(a), s = Math.sin(a), v = [[-1,0],[1,0],[-1,1],[1,1]].map(([i,j]) => vert([x+c*i*w/2,y+j*h,z-s*i*w/2],[s,0,c],[i,j],k,[w,h,lamps.length%12,999])); quad(...v); if(lamp && lamps.length < LAMPS) lamps.push([x+s*2.5,y+h*.45,z+c*2.5,lamp]); };
@@ -30,7 +30,7 @@ const castleMesh = (() => {
   const bands = (x,z,r,ys) => { for(const y of ys) lathe(x,z,[[r,y-.5],[r+.95,y],[r+.95,y+1.2],[r,y+1.9]],0); };
   const tower = (x,z,r,top,h,wins=[],o={}) => { const b = o.base===undefined ? -24 : o.base; if(o.hang) lathe(x,z,[[.6,b-r*2.6],[r*.5,b-r*1.5],[r*.55,b-r*1.3],[r*.95,b-r*.2],[r,b]],0); lathe(x,z,o.hang ? [[r,b],[r,top]] : [[r+2.6,b],[r+2.6,4],[r+.4,15],[r,17],[r*(o.taper||1),top]],0,{t:o.t});
     if(o.broken) return; crown(x,z,r*(o.taper||1),top); if(h){ lathe(x,z,[[r*.86,top+4],[r*.86,top+12]],0); roof(x,z,r+1.8,top+12,h); } bands(x,z,r*(o.taper||1)*.5+r*.5,(o.bands||[.42,.74]).map(f => mix(Math.max(b,0),top,f)));
-    for(const [y,a,w=4.2,hh=11] of wins) onTower(x,z,r,y,a,w,hh,4,w>3 ? 1 : .6); };
+    for(const [y,a,w=4.2,hh=11] of wins) { onTower(x,z,r,y,a,w,hh,4,w>3 ? 1 : .6); onTower(x,z,r,y,a-1.15,w,hh,4,0); } };
   const wall = (x0,x1,z,top,th=9) => { box(x0,x1,-24,top,z-th/2,z+th/2); box(x0,x1,top,top+1.6,z-th/2-1,z+th/2+1.2); const n = Math.round((x1-x0)/8.4), s = (x1-x0)/n; for(let i=0;i<n;i++){ const x = x0+(i+.5)*s; box(-2.6,2.6,top+1.6,top+8,z+th/2-1.6,z+th/2+.8,0,0,x,0); box(-3,3,top+8,top+9,z+th/2-2,z+th/2+1.2,0,0,x,0); }
     for(let x=x0+2;x<x1-1;x+=4.2) box(-.8,.8,top-3.4,top,z+th/2-.5,z+th/2+1.4,0,0,x,0); box(x0,x1,top*.62,top*.62+1.3,z,z+th/2+.9); box(x0,x1,-24,9,z,z+th/2+1.6); };
   // techo a dos aguas con la cumbrera a lo largo de x
@@ -59,6 +59,9 @@ const castleMesh = (() => {
   wall(-100,-24,52,56); wall(24,100,52,56); for(const s of [-1,1]){ box(-4.5,4.5,-24,56,-58,52,0,0,s*100,0); for(let z=-50;z<48;z+=9) box(-4.8,4.8,56,63,-2.6,2.6,0,0,s*100,z); for(const x of [48,75]){ box(-3.4,3.4,-24,40,0,7.5,0,0,s*x,56); box(-2.6,2.6,40,47,0,4,0,0,s*x,56); } for(const x of [37,61.5,86]) decal(s*x,26,56.9,0,4,12,10); }
   tower(-103,54,15.5,96,50,[[76,.1,5,13],[50,-.35,4.6,12],[50,.55,4.6,12],[24,.1,4.6,12]]); flag(-103,54,176,-1);
   tower(103,54,15.5,104,0,[],{broken:true,t:[1,1,1,82]}); lathe(103,54,[[12.4,20],[12.4,104]],0,{t:[.55,.55,.55,80]}); disc(103,54,13,58); bands(103,54,15.5,[40]); for(const [y,a] of [[52,-.3],[52,.5],[22,0]]) onTower(103,54,15.5,y,a,4.8,12.5,4,a===.5?0:1);
+  // el costado izquierdo, que ahora también se ve: contrafuertes, saeteras y ventanas
+  { const L = -Math.PI/2; for(const z of [-44,-18,8,30]){ box(-4,0,-24,40,-3.4,3.4,0,0,-104.5,z); box(-2.6,0,40,47,-2.6,2.6,0,0,-104.5,z); } for(const z of [-31,-5,19]) decal(-104.9,26,z,L,4,12,10); for(let z=-54;z<48;z+=4.2) box(-1.4,.5,52.6,56,-.8,.8,0,0,-104.5,z); box(-1.6,0,-24,9,-58,52,0,0,-104.5,0);
+    for(const z of [-40,-21,-2]){ decal(-35.4,94,z,L,7,20,4,.8); decal(-35.4,66,z,L,6,15,4,0); } box(-37.2,-35,86,87.6,-52,10); box(-37.2,-35,114,116,-52,10); decal(-88.4,38,2,L,7,18,4,.8); decal(-88.4,66,2,L,9,9,8,.6); for(const z of [-12,16]) decal(-88.4,34,z,L,4.6,13,4,0); }
   // casa de la puerta
   box(-22,22,-24,74,54,GATE_Z-2); box(-23,23,74,76.2,53,GATE_Z-.4); for(let i=0;i<5;i++){ box(-2.6,2.6,76.2,83,-1.6,.8,0,0,-15.2+i*7.6,GATE_Z-2); box(-3,3,83,84,-2,1.2,0,0,-15.2+i*7.6,GATE_Z-2); } for(let x=-20;x<=20;x+=4) box(-.9,.9,70,74,0,2,0,0,x,GATE_Z-2);
   decal(0,-3,GATE_Z-1.6,0,40,50,9); decal(0,51,GATE_Z-1.5,0,13,16,11);
@@ -73,12 +76,19 @@ const castleMesh = (() => {
   return {g, lamps};
 })();
 const SUNW = new THREE.Vector3(-.36,.62,.68).normalize(), SX = new THREE.Vector3(0,1,0).cross(SUNW).normalize(), SY = SUNW.clone().cross(SX);
-const cu = {mode:{value:0}, box:{value:V4(...CBOX)}, cut:{value:null}, dep:{value:null}, sha:{value:null}, SX:{value:SX}, SY:{value:SY}, SW:{value:SUNW}, res:{value:V2()}, lamp:{value:Array.from({length:LAMPS},(_,i) => V4(...(castleMesh.lamps[i]||[0,0,0,0])))}};
+const cu = {mode:{value:0}, box:{value:V4()}, dep:{value:null}, sha:{value:null}, SX:{value:SX}, SY:{value:SY}, SW:{value:SUNW}, res:{value:V2()}, lamp:{value:Array.from({length:LAMPS},(_,i) => V4(...(castleMesh.lamps[i]||[0,0,0,0])))}};
+// de unidades del castillo a la hoja del dibujo: girado, con perspectiva, y con el pie de la puerta en (0,0)
+const CGc = Math.cos(CGIRO).toFixed(5), CGs = Math.sin(CGIRO).toFixed(5);
+const proyC0 = (x,y,z) => { const a = x*CGc+z*CGs, b = z*CGc-x*CGs, vz = b*CC+y*CS, f = CLEJOS/(CLEJOS-vz); return [a*f,-(y*CC-b*CS)*f]; }, CO = proyC0(0,0,GATE_Z), proyC = (x,y,z) => { const p = proyC0(x,y,z); return [p[0]-CO[0],p[1]-CO[1]]; };
+// silueta por columnas para los clics, y la caja que ocupa
+const CBOX = [1e9,1e9,0,0], castleCol = new Map(); { const p = castleMesh.g.attributes.position; let X1 = -1e9, Y1 = -1e9; for(let i=0;i<p.count;i++) if(p.getY(i) > -3){ const [x,y] = proyC(p.getX(i),p.getY(i),p.getZ(i)), k = Math.floor(x/4), c = castleCol.get(k)||[1e9,-1e9]; castleCol.set(k,[Math.min(c[0],y),Math.max(c[1],y)]); CBOX[0] = Math.min(CBOX[0],x); CBOX[1] = Math.min(CBOX[1],y); X1 = Math.max(X1,x); Y1 = Math.max(Y1,y); } CBOX[0] -= 4; CBOX[1] -= 4; CBOX[2] = X1+4-CBOX[0]; CBOX[3] = Y1+4-CBOX[1]; cu.box.value.set(...CBOX); }
+// el plano de la puerta, como matriz: de sus unidades a la hoja
+const GATE_A = (() => { const o = proyC(0,0,GATE_Z), a = proyC(12,0,GATE_Z), a0 = proyC(-12,0,GATE_Z), b = proyC(0,36,GATE_Z); return new DOMMatrix([(a[0]-a0[0])/24,(a[1]-a0[1])/24,(o[0]-b[0])/36,(o[1]-b[1])/36,o[0],o[1]]); })();
 const castleMat = new THREE.ShaderMaterial({uniforms:{...U,...cu}, side:THREE.DoubleSide, blending:THREE.NoBlending, extensions:{derivatives:true},
-  vertexShader:`attribute vec3 nor; attribute float kd; attribute vec4 tint; uniform int mode; uniform vec4 box; uniform vec3 SX,SY,SW; varying vec3 P,Nw; varying vec2 u; varying vec4 tn; varying float kk,dz; varying vec2 v;
-    void main(){ P = position; Nw = nor; u = uv; tn = tint; kk = kd; vec2 l = vec2(P.x,-(P.y*${CC.toFixed(5)}-(P.z-${GATE_Z.toFixed(1)})*${CS.toFixed(5)})); dz = P.z*${CC.toFixed(5)}+P.y*${CS.toFixed(5)}; v = vec2((l.x-box.x)/box.z,1.-(l.y-box.y)/box.w);
-      gl_Position = mode==4 ? vec4(dot(P,SX)/240.,(dot(P,SY)-90.)/240.,-dot(P,SW)/700.,1.) : vec4(v*2.-1.,-dz/500.,1.); if(mode==4) dz = dot(P,SW); }`,
-  fragmentShader:GLN+`uniform int mode; uniform sampler2D cut,dep,sha; uniform vec3 SX,SY,SW; uniform vec2 res; uniform vec4 box,lamp[${LAMPS}]; varying vec3 P,Nw; varying vec2 u,v; varying vec4 tn; varying float kk,dz;
+  vertexShader:`attribute vec3 nor; attribute float kd; attribute vec4 tint; uniform int mode; uniform vec4 box; uniform vec3 SX,SY,SW; varying vec3 P,G,Nw; varying vec2 u; varying vec4 tn; varying float kk,dz;
+    void main(){ P = position; Nw = nor; u = uv; tn = tint; kk = kd; G = vec3(P.x*${CGc}+P.z*${CGs},P.y,P.z*${CGc}-P.x*${CGs}); vec3 V = vec3(G.x,G.y*${CC.toFixed(5)}-G.z*${CS.toFixed(5)},G.z*${CC.toFixed(5)}+G.y*${CS.toFixed(5)}); dz = V.z; float w = 1.-V.z/${CLEJOS}.; vec2 q = vec2((V.x-(box.x+${CO[0].toFixed(3)})*w)/box.z*2.-w,w-(-V.y-(box.y+${CO[1].toFixed(3)})*w)/box.w*2.);
+      gl_Position = mode==4 ? vec4(dot(G,SX)/240.,(dot(G,SY)-90.)/240.,-dot(G,SW)/700.,1.) : vec4(q,2.5*w-2.1,w); if(mode==4) dz = dot(G,SW); }`,
+  fragmentShader:GLN+`uniform int mode; uniform sampler2D dep,sha; uniform vec3 SX,SY,SW; uniform vec2 res; uniform vec4 box,lamp[${LAMPS}]; varying vec3 P,G,Nw; varying vec2 u; varying vec4 tn; varying float kk,dz;
   // arco ojival: negativo adentro
   float ogive(vec2 p, float w, float h){ float s = h-w*1.35; p.x = abs(p.x); if(p.y < s) return p.x-w; vec2 c = vec2(-w*.42,s); return length(p-c)-w*1.42; }
   // sillares: x relieve, y identidad de la piedra, z junta
@@ -86,7 +96,8 @@ const castleMat = new THREE.ShaderMaterial({uniforms:{...U,...cu}, side:THREE.Do
     float e = min(min(f-j0,1.+j1-f)*W0,min(fract(q.y/H0),1.-fract(q.y/H0))*H0), chip = (fb(q*1.7)-.45)*.7; float m = smoothstep(.02,.42,e+chip*.45); float id = rn(ivec2(int(i)+40,int(r)+90)); return vec3(m*(.75+.35*id)+fb(q*2.3+id*40.)*.34*m,id,1.-m); }
   void main(){ float bk = ns(vec2(atan(P.x-103.,P.z-54.)*2.6+20.,3.))*22.+ns(vec2(P.x*.5,P.z*.5+P.y*.02))*7.; if(tn.w < 500. && P.y > tn.w-18.+bk-6.*floor(rn(ivec2(floor(vec2(u.x/5.5,u.y/3.))))*2.)*.5) discard;
     int k = int(kk+.5); vec2 q = u; float id = 0., h = 0., ro = .8, wet = 0., em = 0., joint = 0.; vec3 c = vec3(1.);
-    vec3 N = normalize(Nw); vec3 vN = vec3(N.x,N.y*${CC.toFixed(5)}-N.z*${CS.toFixed(5)},N.y*${CS.toFixed(5)}+N.z*${CC.toFixed(5)}); if(vN.z < 0.){ vN = -vN; N = -N; }
+    vec3 N = normalize(Nw); vec3 gN = vec3(N.x*${CGc}+N.z*${CGs},N.y,N.z*${CGc}-N.x*${CGs}), vN = vec3(gN.x,gN.y*${CC.toFixed(5)}-gN.z*${CS.toFixed(5)},gN.y*${CS.toFixed(5)}+gN.z*${CC.toFixed(5)});
+    float puerta = smoothstep(46.,24.,length(P.xz-vec2(0.,90.))), alto = P.y-mix((ns(P.xz*.045+vec2(5.,9.))-.35)*9.+(ns(P.xz*.21)-.5)*2.4,0.,puerta)-(ns(P.xz*.8)-.5)*.5; if(alto < 0.) discard; if(vN.z < 0.){ vN = -vN; N = -N; }
     float grime = ns(vec2(P.x*.5+P.z*.31,P.y*.035))*.6+ns(vec2(P.x*1.7+P.z,P.y*.07))*.4, big = fb(vec2(P.x+P.z*.7,P.y)*.035+9.);
     if(k==4||k==8||k==9||k==10||k==11||k==12){ vec2 s = vec2(u.x*tn.x*.5,u.y*tn.y); float fr = 0.;
       if(k==4){ float w = tn.x*.5-1.1, d = ogive(s-vec2(0.,1.2),w,tn.y-2.6); if(d > 1.05 || s.y < .1) discard; if(d > 0. || s.y < 1.2){ fr = 1.; h = .8*smoothstep(1.05,.6,d)*smoothstep(-.1,.35,d)+.3*fb(s*2.); } else { float m = min(abs(s.x),w>1.7?abs(fract((s.y-1.2)/2.8)-.5)*2.8:9.); m = min(m,abs(length(vec2(s.x,s.y-tn.y+w*1.7+1.4))-w*.5)); float g = smoothstep(.1,.32,m)*smoothstep(0.,-.35,d); em = g*(.7+.45*smoothstep(1.,.0,u.y)+.2*ns(s*1.3)); c = mix(vec3(.1,.09,.08),vec3(.55,.36,.12),g); ro = .16; h = -.5+(1.-g)*.5; } }
@@ -106,18 +117,18 @@ const castleMat = new THREE.ShaderMaterial({uniforms:{...U,...cu}, side:THREE.Do
       float low = sat(1.-P.y/110.), mo = sat((big*.85+fb(s*.6)*.5+N.y*.34+low*.2-(k==1?1.02:.84))*4.); mo *= .55+.45*ns(s*2.); c = mix(c,mix(vec3(.12,.2,.07),vec3(.32,.4,.14),ns(s*3.1)),mo*.85); h += mo*ns(s*4.)*.5; ro = mix(ro,.95,mo); wet *= 1.-mo;
       vec3 b = barnacle(s*.46,.55*smoothstep(42.,4.,P.y)*smoothstep(.4,.6,ns(s*.09+33.))); h += b.x*1.5; c = mix(c,vec3(.6,.57,.49)*(1.-b.z*.8),b.y); ro = mix(ro,.8,b.y); }
     if(mode==4||mode==3){ gl_FragColor = vec4(dz+2000.,0.,0.,1.); return; }
-    float al = texture2D(cut,v).a;
+    float al = smoothstep(0.,.5,alto); vec2 v = gl_FragCoord.xy/vec2(textureSize(dep,0));
     if(mode==0){ gl_FragColor = vec4(clamp(c,0.,1.)*al,al); return; }
     if(mode==2){ float g = 0.; for(int i=0;i<${LAMPS};i++){ if(lamp[i].w <= 0.) break; vec3 d = lamp[i].xyz-P; float l = length(d); g += lamp[i].w*sat(dot(N,d/l)*.75+.25)/(1.+l*l*.03)*sat(1.-l/34.); } gl_FragColor = vec4(em*.8,sat(g*.75),(tn.z+.5)/12.,1.); return; }
     // relieve a partir de la altura, sombra del sol y oclusión de los rincones
-    vec3 X = dFdx(P), Y = dFdy(P); X = vec3(X.x,X.y*${CC.toFixed(5)}-X.z*${CS.toFixed(5)},X.y*${CS.toFixed(5)}+X.z*${CC.toFixed(5)}); Y = vec3(Y.x,Y.y*${CC.toFixed(5)}-Y.z*${CS.toFixed(5)},Y.y*${CS.toFixed(5)}+Y.z*${CC.toFixed(5)});
+    vec3 X = dFdx(G), Y = dFdy(G); X = vec3(X.x,X.y*${CC.toFixed(5)}-X.z*${CS.toFixed(5)},X.y*${CS.toFixed(5)}+X.z*${CC.toFixed(5)}); Y = vec3(Y.x,Y.y*${CC.toFixed(5)}-Y.z*${CS.toFixed(5)},Y.y*${CS.toFixed(5)}+Y.z*${CC.toFixed(5)});
     float hx = clamp(dFdx(h),-.8,.8), hy = clamp(dFdy(h),-.8,.8); vec3 r1 = cross(Y,vN), r2 = cross(vN,X); float dt = dot(X,r1); vec3 n = normalize(abs(dt)*vN-sign(dt)*(hx*r1+hy*r2)*.62); if(n.z < .06) n = normalize(vec3(n.xy,.06));
-    vec2 su = vec2(dot(P,SX)/240.,(dot(P,SY)-90.)/240.)*.5+.5; float my = dot(P,SW), sh = 0., oc = 0., rr = rn(ivec2(gl_FragCoord.xy))*6.283; for(int i=0;i<20;i++){ float a = float(i)*2.4+rr, d = sqrt((float(i)+.5)/20.); vec2 o = vec2(cos(a),sin(a))*d; sh += step(textureLod(sha,su+o*.0038,0.).r-2000.,my+1.1); }
+    vec2 su = vec2(dot(G,SX)/240.,(dot(G,SY)-90.)/240.)*.5+.5; float my = dot(G,SW), sh = 0., oc = 0., rr = rn(ivec2(gl_FragCoord.xy))*6.283; for(int i=0;i<20;i++){ float a = float(i)*2.4+rr, d = sqrt((float(i)+.5)/20.); vec2 o = vec2(cos(a),sin(a))*d; sh += step(textureLod(sha,su+o*.0038,0.).r-2000.,my+1.1); }
     for(int i=0;i<34;i++){ float a = float(i)*2.4+rr, d = (float(i)+.5)/34.; vec2 o = vec2(cos(a),sin(a))*d*17./box.zw; float z = textureLod(dep,v+o,0.).r-2000.-dz; oc += smoothstep(.7,4.,z)*(1.-smoothstep(16.,60.,z)); }
     float ao = 1.-min(.9,oc/34.*1.45); gl_FragColor = vec4(n.xy*.5+.5,clamp(ro,.12,1.),mix(.22,1.,sh/20.)*mix(.25,1.,ao)); }`});
 const castleScene = new THREE.Scene(); { const m = new THREE.Mesh(castleMesh.g,castleMat); m.frustumCulled = false; castleScene.add(m); }
-function bakeCastle(o,cut,res){
+function bakeCastle(o,res){
   for(const x of o.old) x.dispose(); const w = Math.round(CBOX[2]*res), h = Math.round(CBOX[3]*res), F = {type:THREE.FloatType, minFilter:THREE.NearestFilter, magFilter:THREE.NearestFilter, depthBuffer:true}; const run = (m,to,cl=[0,0]) => { cu.mode.value = m; bg.setRenderTarget(to); bg.setClearColor(...cl); bg.clear(); bg.render(castleScene,flat); };
-  const dep = target(w,h,F), sha = target(2048,2048,F), ct = canvasTex(cut); cu.cut.value = ct; cu.dep.value = cu.sha.value = null; run(3,dep); run(4,sha); cu.dep.value = dep.texture; cu.sha.value = sha.texture;
-  const S = {...mipped, depthBuffer:true, samples:4}, a = target(w,h,S), b = target(w,h,S), e = target(w,h,{...S}); run(0,a); run(1,b,[0x8080cc,1]); run(2,e); dep.dispose(); sha.dispose(); ct.dispose(); cu.dep.value = cu.sha.value = null; o.old = [a,b,e]; o.u.A.value = a.texture; o.u.B.value = b.texture; o.u.E.value = e.texture;
+  const dep = target(w,h,F), sha = target(2048,2048,F); cu.dep.value = cu.sha.value = null; run(3,dep); run(4,sha); cu.dep.value = dep.texture; cu.sha.value = sha.texture;
+  const S = {...mipped, depthBuffer:true, samples:4}, a = target(w,h,S), b = target(w,h,S), e = target(w,h,{...S}); run(0,a); run(1,b,[0x8080cc,1]); run(2,e); dep.dispose(); sha.dispose(); cu.dep.value = cu.sha.value = null; o.old = [a,b,e]; o.u.A.value = a.texture; o.u.B.value = b.texture; o.u.E.value = e.texture;
 }

@@ -5,8 +5,8 @@ let shipM = new DOMMatrix(), gunLayer = false, salvo = null, fire = [], rings = 
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const onShip = p => {
   if(!p || !gunLayer) return false;
-  const q = new DOMPoint(p.x,p.y).matrixTransform(shipM.inverse()), x = q.x, y = q.y;
-  return (x>-192 && x<190 && y>-49 && y<6) || (x>-160 && x<158 && y>-62 && y<0) || (x>-48 && x<84 && y>-138 && y<0);
+  const q = new DOMPoint(p.x,p.y).matrixTransform(shipM.inverse()), b = barcoMesh.col[Math.floor((q.x-SBOX[0])/4)];
+  return !!b && q.y > b[0] && q.y < Math.min(b[1],proy(0,0)[1]+30);
 };
 // nubes de fuego: 3 formas por 8 temperaturas, de humo oscuro a blanco incandescente
 const HEAT = [[28,30,34],[52,40,36],[108,34,14],[196,66,12],[246,130,24],[255,190,62],[255,232,140],[255,252,226]];

@@ -39,15 +39,12 @@ function decor(){
   // en pantallas angostas los adornos se escalonan en profundidad
   const tall = W < H, ground = v => H - bedH*(1-v), d = devicePixelRatio || 1, at = (x,y,k,a=0) => new DOMMatrix().translate(x,y).scale(k).rotate(a*180/Math.PI);
   const fine = (k,b) => Math.min(k*d*1.25, Math.sqrt(2.6e6/(b[2]*b[3])), 4000/b[2]);
-  const cs = Math.min(W*(tall?.62:.3)/273, H*.66/330), ys = Math.min(W*(tall?.88:.465)/380, H*.52/182);
-  { const b = CBOX, x = W*(tall?.34:.18), y = ground(.42), res = fine(cs,b); castleM = at(x,y,cs);
-    const mask = sheet(b,res*.6,() => { c.fillStyle = '#fff'; c.fillRect(...b); }); bury(mask,b,castleM,x,y,cs,135,0);
-    const main = c; c = layer(1,1).getContext('2d'); c.scale(cs*d,cs*d); bars = weathered(drawBars,-13,-41,26,44); c = main; cutGate(mask,b);
-    bakeCastle(oCastle,mask,res); setQuad(oCastle.geo,...b,castleM); }
-  { const b = [-205,-156,410,170], x = W*(tall?.53:.745), y = ground(tall?.72:.62), res = fine(ys,b); shipM = at(x,y,ys,-.06);
-    gunsOn = false; const bare = sheet(b,res,drawShip); gunsOn = true; const raw = sheet(b,res,drawShip), shape = sheet(b,res*.6,shipShape), lamp = sheet(b,res*.6,shipLamps);
-    for(const k of [raw,bare]) bury(k,b,shipM,x,y,ys,190,1); const bt = canvasTex(bare); bt.premultiplyAlpha = false;
-    bakeObject(oShip,bare,shape,lamp,b,1); bakeObject(oGuns,raw,shape,null,b,1,bt); oGuns.old.push(bt); oGuns.u.E.value = oShip.u.E.value; setQuad(oShip.geo,...b,shipM); gunLayer = true; }
+  const cs = Math.min(W*(tall?.72:.39)/CBOX[2], H*.77/CBOX[3]), ys = Math.min(W*(tall?.92:.53)/380, H*.6/182);
+  { const b = CBOX, y = ground(tall?.2:.5), res = fine(cs,b), x = W*(tall?.37:.2)-(b[0]+b[2]/2)*cs; castleM = at(x,y,cs); gateM = castleM.multiply(GATE_A);
+    const main = c; c = layer(1,1).getContext('2d'); c.scale(cs*d,cs*d); bars = weathered(drawBars,-13,-41,26,44); c = main; cutGate();
+    { const m = proyC(0,0,0); U.sh.value[0].set(x+m[0]*cs,y+m[1]*cs,150*cs,Math.min(58*cs,bedH*.4)); } bakeCastle(oCastle,res); setQuad(oCastle.geo,...b,castleM); }
+  { const b = SBOX, x = W*(tall?.53:.762), y = ground(tall?.66:.62), res = fine(ys,b); shipM = at(x,y,ys); { const a = proy(-170,0), z = proy(150,0); U.sh.value[1].set(x+(a[0]+z[0])/2*ys,y+(a[1]+z[1])/2*ys,190*ys,38*ys); }
+    bakeShip(res); setQuad(oShip.geo,...b,shipM); gunLayer = true; }
   { const b = [-50,-54,104,86], ls = Math.min(W/780, H/800, 1.3), x = W*(tall?.8:.435), y = ground(tall?.88:.84), M = at(x,y,ls).translate(0,-18).rotate(.28*180/Math.PI);
     lemonSpot = {x, y:y-24*ls, rx:Math.max(28,50*ls), ry:Math.max(26,40*ls)};
     const k = sheet(b,Math.max(2,ls*d*1.5),lemon); bury(k,b,M,x,y,ls,40,2); for(const o of oLemon.old) o.dispose(); const tx = canvasTex(k), no = canvasTex(sheet(b,.1,() => { c.fillStyle = 'rgb(128,128,200)'; c.fillRect(b[0],b[1],b[2],b[3]); }));

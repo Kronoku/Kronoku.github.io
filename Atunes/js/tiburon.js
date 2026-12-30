@@ -139,7 +139,8 @@ addEventListener('click', e => {
   const at = {x:e.clientX, y:e.clientY};
   if(enter) return;
   if(!onLemon(at)){
-    if(gateReady() && onGate(at)) goIn(); else if(onShip(at)) shoot(); else if(onCastle(at)) moveGate();
+    const ya = performance.now(), pez = atunEn(at), cerca = pez && pez.mesh.position.z > WALL && ya >= besoListo;      // el atún que pasa por delante gana el clic
+    if(cerca) pedirBeso(ya); else if(gateReady() && onGate(at)) goIn(); else if(onShip(at)) shoot(); else if(onCastle(at)) moveGate(); else if(pez) pedirBeso(ya);
     return;
   }
   const now = performance.now();

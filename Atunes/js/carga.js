@@ -9,7 +9,7 @@ async function warm(){
   set('shaderSource',(s,x) => { text.set(s,x); source(s,x); }); set('attachShader',(p,s) => { parts.set(p,[...(parts.get(p)||[]),s]); attach(p,s); });
   set('linkProgram',p => { link(p); done.set(key(p),p); }); set('getProgramParameter',(p,n) => n === g.LINK_STATUS ? true : 0); set('getProgramInfoLog',() => ''); set('getShaderInfoLog',() => ''); set('deleteProgram',() => {}); set('deleteShader',() => {});
   const tmp = new THREE.Scene(), geo = new THREE.PlaneGeometry(2,2); for(const m of [seaBake,sandBake,objBake,raysMat,soft,bright,grade,over]) tmp.add(new THREE.Mesh(geo,m));
-  const used = new Set(); for(const sc of [tmp,castleScene,occScene,world,scene]){ bg.compile(sc,flat); sc.traverse(m => m.material && used.add(m.material)); } used.forEach(m => m.dispose());
+  const used = new Set(); for(const sc of [tmp,castleScene,barcoScene,occScene,world,scene]){ bg.compile(sc,flat); sc.traverse(m => m.material && used.add(m.material)); } used.forEach(m => m.dispose());
   // de aquí en adelante, si piden un programa que ya está, se entrega ese
   set('compileShader',() => {}); set('linkProgram',p => { const q = done.get(key(p)); if(q) twin.set(p,q); else { for(const s of parts.get(p)) build(s); link(p); } });
   for(const n of ['getProgramParameter','getProgramInfoLog','getActiveUniform','getActiveAttrib','getUniformLocation','getAttribLocation','useProgram']){ const f = o(n); set(n,(p,...a) => f(twin.get(p)||p,...a)); } delete g.getShaderInfoLog; delete g.deleteShader; const kill = o('deleteProgram'); set('deleteProgram',p => { if(!twin.has(p)) kill(p); });

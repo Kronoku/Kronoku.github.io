@@ -97,7 +97,7 @@ const objBake = full(GLN+`uniform sampler2D raw,bare,macro; uniform vec4 box; un
   float deck(float x){ vec2 S[8]; S[0]=vec2(-192,-47);S[1]=vec2(-160,-40);S[2]=vec2(-125,-35);S[3]=vec2(-95,-33.5);S[4]=vec2(-60,-36);S[5]=vec2(80,-36);S[6]=vec2(130,-34);S[7]=vec2(190,-31);
     float y = S[7].y; for(int i=0;i<7;i++) if(x < S[i+1].x){ float u = sat((x-S[i].x)/(S[i+1].x-S[i].x)); y = mix(S[i].y,S[i+1].y,u*.5+u*u*(3.-2.*u)*.5); break; } return y; }
   // boquete: 1 adentro; y: anillo de plancha rota alrededor
-  vec2 hueco(vec2 l){ if(kind!=1) return vec2(0.); float d = length((l-vec2(${BOQUETE.x.toFixed(1)},${BOQUETE.y.toFixed(1)}))/vec2(${BOQUETE.rx.toFixed(1)},${BOQUETE.ry.toFixed(1)})); return vec2(smoothstep(1.12,.95,d),smoothstep(1.75,1.05,d)); }
+  vec2 hueco(vec2 l){ return vec2(0.); }
   vec4 tex(vec2 l){ return texture2D(raw,vec2((l.x-box.x)/box.z,1.-(l.y-box.y)/box.w)); }
   float scar(vec2 p, float s){ float a = s*2.4-1.1, c = cos(a), d = sin(a); vec2 q = vec2(c*p.x+d*p.y,c*p.y-d*p.x); float w = abs(ns(vec2(q.x*.045+s*31.,q.y*.85+s*17.))-.5); return smoothstep(.02,.004,w)*smoothstep(.6,.72,ns(vec2(q.x*.07+s*9.,q.y*.3+50.))); }
   // qué hay en cada punto: x altura, y óxido, z pintura caída, w percebe

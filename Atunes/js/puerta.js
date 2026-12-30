@@ -43,21 +43,20 @@ function weathered(draw,X0,Y0,w,h,out){
 // clic en el castillo: sube el rastrillo y aparece la niebla; otro clic y vuelve a bajar. clic en la niebla: te absorbe y carga la otra página
 const DESTINO = ruta('FightKnight/'), OPEN_TIME = 1.7, CLOSE_TIME = 1.3, ENTER_TIME = 3.3;
 const GX = -13, GY = -41, GW = 26, GH = 46;          // caja de la puerta, en unidades del castillo
-let castleM = new DOMMatrix(), bars = null, gateMask = null, gateCv = null, enter = null, sparks = [];
+let castleM = new DOMMatrix(), gateM = new DOMMatrix(), bars = null, gateMask = null, gateCv = null, enter = null, sparks = [];
 const gate = {t:-1, k:0, u:0, dir:1};                            // t: segundos desde que se abrió; k: qué tan arriba va el rastrillo
 const smooth = (a,b,x) => { const u = clamp((x-a)/(b-a)); return u*u*(3-2*u); };
-const gateBox = () => [castleM.e+GX*castleM.a, castleM.f+GY*castleM.a, GW*castleM.a, GH*castleM.a];
-const gateMid = () => [castleM.e, castleM.f-19*castleM.a];
+const enPuerta = (x,y) => [gateM.a*x+gateM.c*y+gateM.e, gateM.b*x+gateM.d*y+gateM.f];       // la puerta está de lado: su plano se inclina con el castillo
+const gateMid = () => enPuerta(0,-19);
 // silueta visible de la puerta: el arco, menos lo que tapa la arena
-function cutGate(raw,b){
-  const d = devicePixelRatio || 1, [x,y,w,h] = gateBox(), k = castleM.a*d;
+function cutGate(){
+  const d = devicePixelRatio || 1, k = castleM.a*d, w = GW*castleM.a, h = GH*castleM.a;
   gateMask = layer(w*d,h*d); gateCv = layer(w*d,h*d);
-  const q = gateMask.getContext('2d'); q.setTransform(k,0,0,k,-GX*k,-GY*k); q.drawImage(raw,...b);
-  q.globalCompositeOperation = 'destination-in'; q.setTransform(k,0,0,k,-GX*k,-GY*k); q.fill(new Path2D(gothic(-12,-38,24,46)));
+  const q = gateMask.getContext('2d'); q.setTransform(k,0,0,k,-GX*k,-GY*k); q.fill(new Path2D(gothic(-12,-38,24,46)));
+  q.globalCompositeOperation = 'destination-out'; q.beginPath(); q.moveTo(-14,9); for(let x=-14;x<=14;x+=.7) q.lineTo(x,.4-noise(x*.3+7,2)*1.6); q.lineTo(14,9); q.fill();     // la arena del umbral
 }
-const inCastle = p => [(p.x-castleM.e)/castleM.a, (p.y-castleM.f)/castleM.a];
-const onCastle = p => { if(!p || !bars) return false; const [x,y] = inCastle(p); return y<6 && ((Math.abs(x)<120 && y>-120) || (Math.abs(x)<76 && y>-240) || (Math.abs(x)<22 && y>-325)); };
-const onGate = p => { if(!p || !bars) return false; const [x,y] = inCastle(p), e = 9/castleM.a; return Math.abs(x)<12+e && y>-38-e && y<4+e; };
+const onCastle = p => { if(!p || !bars) return false; const x = (p.x-castleM.e)/castleM.a, y = (p.y-castleM.f)/castleM.a, k = castleCol.get(Math.floor(x/4)); return !!k && y > k[0] && y < k[1]; };
+const onGate = p => { if(!p || !bars) return false; const {x,y} = new DOMPoint(p.x,p.y).matrixTransform(gateM.inverse()), e = 9/castleM.a; return Math.abs(x)<12+e && y>-38-e && y<4+e; };
 const gateReady = () => gate.k > .92 && !enter;
 
 const NOISE = `
@@ -94,13 +93,13 @@ function makeVeils(){
   });
 }
 // remolino que se traga la pantalla. C: centro de la puerta, A: medio ancho del arco, en píxeles
-const eU = {T:{value:0}, R:{value:new THREE.Vector2()}, C:{value:new THREE.Vector2()}, A:{value:1}, k:{value:0}, far:{value:0}, cover:{value:0}, flash:{value:0}};
-const enterScene = quad(`uniform float T,A,k,far,cover,flash; uniform vec2 R,C;
+const eU = {T:{value:0}, R:{value:new THREE.Vector2()}, C:{value:new THREE.Vector2()}, A:{value:1}, k:{value:0}, far:{value:0}, cover:{value:0}, flash:{value:0}, arco:{value:new THREE.Vector4(1,0,0,1)}};
+const enterScene = quad(`uniform float T,A,k,far,cover,flash; uniform vec2 R,C; uniform vec4 arco;
   float ray(float a, float l, float n){                                                            // hebras que giran sin costura
     float x = fract(a/6.28318)*n, i = floor(x), f = fract(x); f = f*f*(3.-2.*f); float j = floor(l), g = fract(l); g = g*g*(3.-2.*g);
     float i2 = mod(i+1.,n); return mix(mix(h2(vec2(i,j)),h2(vec2(i2,j)),f),mix(h2(vec2(i,j+1.)),h2(vec2(i2,j+1.)),f),g); }
   void main(){
-    vec2 px = gl_FragCoord.xy-C, p = px/A; float r = length(px)/length(R), l = log(r+.012), a = atan(px.y,px.x);
+    vec2 px = gl_FragCoord.xy-C, p = vec2(dot(arco.xy,px),dot(arco.zw,px))/A; float r = length(px)/length(R), l = log(r+.012), a = atan(px.y,px.x);
     float s = a+l*1.5+T*1.1;
     // arco de la puerta
     float y = 12.*(1.583-p.y), q = clamp((-12.+sqrt(144.+33.6*max(y,0.)))/16.8,0.,1.), half_ = 1.-(1.-q)*(1.-q);
@@ -130,7 +129,7 @@ addEventListener('pageshow', e => { if(!e.persisted) return; enter = null; gl.se
 function stepGate(dt){
   if(gate.t >= 0){
     gate.t += dt; if(gate.t > .08) gate.u = clamp(gate.u+gate.dir*dt/(gate.dir>0?OPEN_TIME:CLOSE_TIME));          // sube o baja seguido, con un pulso leve de cadena
-    const u = gate.u, before = gate.k, bub1 = (n,y0,y1,r1) => { const [x,y,w,h] = gateBox(); for(let i=0;i<n;i++) burst.push({x:x+Math.random()*w, y:y+h*rand(y0,y1), r:rand(1,r1), p:Math.random()*7, wait:0}); };
+    const u = gate.u, before = gate.k, bub1 = (n,y0,y1,r1) => { for(let i=0;i<n;i++){ const [x,y] = enPuerta(rand(GX,GX+GW),GY+GH*rand(y0,y1)); burst.push({x, y, r:rand(1,r1), p:Math.random()*7, wait:0}); } };
     gate.k = u >= 1 ? 1 : u <= 0 ? 0 : clamp(u*u*(3-2*u)+.009*Math.sin(u*44)*Math.sin(u*Math.PI));
     if(gate.k !== before && gate.k < 1 && Math.random() < dt*26) bub1(1,.75,.95,3.6);
     if(gate.dir < 0 && u <= 0){ gate.t = -1; bub1(12,.86,.97,4.5); }                         // golpe al cerrar
@@ -168,13 +167,13 @@ function drawGate(){
 function drawGateLight(){
   const f = smooth(.02,.9,gate.k); if(!f) return;
   const s = castleM.a;
-  c.save(); c.translate(castleM.e,castleM.f); c.scale(s,s); c.globalCompositeOperation = 'lighter';
+  c.save(); c.transform(gateM.a,gateM.b,gateM.c,gateM.d,gateM.e,gateM.f); c.globalCompositeOperation = 'lighter';
   for(const p of sparks){ const a = Math.min(1,p.t*3)*(1-p.t/p.l); c.globalAlpha = a; c.fillStyle = '#ffdc93'; c.beginPath(); c.arc(p.x,p.y,p.s,0,7); c.fill(); c.globalAlpha = a*.22; c.beginPath(); c.arc(p.x,p.y,p.s*3,0,7); c.fill(); }
   c.restore();
 }
 function drawEnter(){
   if(!enter) return; const e = enter, pr = gl.getPixelRatio();
-  eU.T.value = e.t; eU.R.value.set(W*pr,H*pr); eU.C.value.set(e.cx*pr,(H-e.cy)*pr); eU.A.value = 12*castleM.a*e.z*pr;
+  eU.T.value = e.t; eU.R.value.set(W*pr,H*pr); eU.C.value.set(e.cx*pr,(H-e.cy)*pr); eU.A.value = 12*castleM.a*e.z*pr; { const g = GATE_A, D = g.a*g.d-g.b*g.c; eU.arco.value.set(g.d/D,g.c/D,g.b/D,g.a/D); }     // el arco, inclinado igual que la puerta
   for(const n of ['k','far','cover','flash']) eU[n].value = e[n]||0;
   gl.autoClear = false; gl.render(enterScene,cam); gl.autoClear = true;
 }

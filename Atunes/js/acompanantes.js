@@ -5,7 +5,7 @@ const REMORA = [[0,0,0],[.008,.014,.018],[.04,.028,.032],[.12,.042,.042],[.24,.0
 // peces piloto: adelante, abajo y a los lados. [x, y, z, largo] en medidas del tiburón
 const PILOTOS = [[.5,-.1,.06,.052],[.4,-.135,.02,.058],[.3,-.15,.07,.052],[.1,-.145,-.02,.05],[-.02,-.13,.05,.058],[-.12,-.105,.02,.05]];
 // rémoras pegadas: s = qué tan atrás (0 nariz, 1 cola), v = altura en el cuerpo (-1 panza, 1 lomo)
-const PEGADAS = [{s:.27,v:-.72,l:.085},{s:.4,v:-.5,l:.075},{s:.37,v:-.93,l:.08}];
+const PEGADAS = [{s:.27,v:-.52,l:.062},{s:.42,v:-.34,l:.054},{s:.37,v:-.68,l:.058}];
 
 function* pielPez(P,arc,pinta){
   const w = 1024, h = 256, k = layer(w,h), q = k.getContext('2d'), img = q.createImageData(w,h), px = img.data, S = Float32Array.from({length:w},(_,i) => arc.inv(i/w));
@@ -20,7 +20,7 @@ function* pielPez(P,arc,pinta){
 const mezcla = (a,b,u) => a.map((x,i) => mix(x,b[i],clamp(u)));
 // un pez molde: cuerpo, aletas y ojos. Mide 1 de largo y mira hacia +x
 function* moldePez(P,o){
-  const arc = arcOf(P,.95), g = new THREE.Group(), add = (geo,m) => addPart(g,geo,m), wet = x => wetMat({shininess:30, specular:0x33454f, ...x},300,1.3), fina = {n:8,m:4};
+  const arc = arcOf(P,.95), g = new THREE.Group(), add = (geo,m) => addPart(g,geo,m), wet = x => wetMat({shininess:30, specular:0x33454f, ...x, ...o.piel},o.piel?460:300,o.piel?.55:1.3), fina = {n:8,m:4};
   const skin = yield* pielPez(P,arc,o.pinta); add(lathe(P,.95,arc,52,28,{wide:() => o.ancho, skin:() => [1,0]}),wet({map:skin})); yield;
   const fm = wet({map:finSkin(...o.aleta)}); for(const [a,b,th] of o.aletas) add(blade(a,b,th||.006,fina),fm);
   const [t,b] = profile(o.pecho[0],P), z0 = (t+b)*o.ancho*.93;
@@ -44,12 +44,12 @@ function* makeAmigos(){
   yield;
   // rémora: alargada, con su franja y la ventosa en la cabeza
   const colaR = [[[-.37,-.006],[-.43,-.05],[-.55,-.085]],[[-.44,0],[-.5,-.02],[-.56,-.07]]];
-  const remora = yield* moldePez(REMORA,{ancho:.62, iris:eyeMat('#a9b2a6','#66746f',.5), aleta:['#3d4b4f','#2b373b','#a7b5b6'], pecho:[.24,.13], ojo:[.075,-.05,.0105],
-    pinta:(s,v,n) => { const e = v+(n-.5)*.14; let c = e > 0 ? mezcla([104,122,126],[58,72,78],e/.5) : mezcla([104,122,126],[150,166,166],-e/.6); c = mezcla(c,[222,232,230],smooth(.3,.2,Math.abs(e+.02))*.75); return mezcla(c,[26,36,42],smooth(.17,.1,Math.abs(e+.02))*.92); },
+  const remora = yield* moldePez(REMORA,{ancho:.62, piel:{shininess:6, specular:0x0a1216, color:0x7f97a4}, iris:eyeMat('#a9b2a6','#66746f',.5), aleta:['#3d4b4f','#2b373b','#a7b5b6'], pecho:[.24,.13], ojo:[.075,-.05,.0105],
+    pinta:(s,v,n) => { const e = v+(n-.5)*.14; let c = e > 0 ? mezcla([104,122,126],[58,72,78],e/.5) : mezcla([104,122,126],[112,130,136],-e/.6); c = mezcla(c,[150,170,176],smooth(.3,.2,Math.abs(e+.02))*.5); return mezcla(c,[26,36,42],smooth(.17,.1,Math.abs(e+.02))*.92); },
     aletas:[colaR,espejo(colaR),[[[-.02,-.045],[-.07,-.115],[-.13,-.1]],[[-.32,-.02],[-.24,-.035],[-.15,-.085]]],[[[-.02,.045],[-.07,.115],[-.13,.1]],[[-.32,.02],[-.24,.035],[-.15,.085]]]]});
   const vk = layer(128,64), vq = vk.getContext('2d'); vq.fillStyle = '#4c5a5d'; vq.fillRect(0,0,128,64); for(let x=4;x<128;x+=7){ vq.fillStyle = '#1b2528'; vq.fillRect(x,0,3,64); vq.fillStyle = '#a9b6b4'; vq.fillRect(x+3,0,1.5,64); }
   const vent = new THREE.SphereGeometry(1,24,12), vp = vent.attributes.position, vu = []; for(let i=0;i<vp.count;i++) vu.push(vp.getX(i)*.5+.5,vp.getZ(i)*.5+.5); vent.setAttribute('uv',new THREE.Float32BufferAttribute(vu,2)); vent.scale(.095,.012,.042); vent.translate(.375,.044,0);
-  addPart(remora,vent,new THREE.MeshPhongMaterial({map:new THREE.CanvasTexture(vk), shininess:10})); yield;
+  addPart(remora,vent,new THREE.MeshPhongMaterial({map:new THREE.CanvasTexture(vk), shininess:4, specular:0x080c0e, color:0x7f97a4})); yield;
   for(const [x,y,z,l] of PILOTOS) amigos.push({g:copiaPez(piloto), base:[x,y,z], l, f:rand(5.5,7.5), p:rand(0,7), libre:true});
   for(const r of PEGADAS) amigos.push({g:copiaPez(remora), ...r, f:rand(2.2,3), p:rand(0,7)});
   for(const a of [piloto,remora]) for(const m of a.children) if(m.material.map){ bg.initTexture(m.material.map); }
@@ -62,7 +62,7 @@ function stepAmigos(tibu,L){
     let b, up;
     if(a.libre){ b = [a.base[0]+Math.sin(t*.5+a.p)*.014, a.base[1]+Math.sin(t*.8+a.p*2)*.007, a.base[2]*cara+Math.sin(t*.6+a.p)*.01]; up = [0,1,0]; }
     else { const [tp,bt] = profile(a.s,WP), h = a.v>0?tp:bt, w = (tp+bt)*wWide(a.s), c0 = Math.sqrt(1-a.v*a.v), n = [0,a.v/h,c0/w*cara], ln = Math.hypot(...n), nn = n.map(e => e/ln);
-      b = [.5-a.s, a.v*h+wLift(a.s)+nn[1]*a.l*.056, c0*w*cara+nn[2]*a.l*.056]; up = nn.map(e => -e); }                      // la ventosa contra la piel
+      b = [.5-a.s, a.v*h+wLift(a.s)+nn[1]*a.l*.04, c0*w*cara+nn[2]*a.l*.04]; up = nn.map(e => -e); }                      // la ventosa contra la piel
     // sigue la curva del cuerpo; adelante de la nariz sigue derecho
     const f = Math.max(0,Math.min(96.9,(.5-b[0])*80)), i = f|0, u = f-i, ex = X[i+1]-X[i], ez = Z[i+1]-Z[i], k = a.libre ? .35 : 1, dx = ex*80, dz = ez*80, fuera = Math.max(0,b[0]-.5);
     eP.set(X[i]+ex*u+b[2]*dz*k+fuera, b[1], (Z[i]+ez*u)*k-b[2]*(a.libre?-1:dx));

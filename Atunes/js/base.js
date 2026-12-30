@@ -74,6 +74,7 @@ function showName(size, now){
   cv.style.cursor = gl.domElement.style.cursor = over || onLemon(mouse) || onShip(mouse) || onCastle(mouse) || (gateReady() && onGate(mouse)) ? 'pointer' : '';
   if(notice){
     tag.textContent = notice.text(now);
+    if(notice.pez){ const p = mouse||{x:W/2,y:H/2}; tag.style.transform = `translate(${Math.max(8,Math.min(W-tag.offsetWidth-8,p.x-tag.offsetWidth/2))}px,${Math.max(8,p.y-tag.offsetHeight-22)}px)`; return; }
     const x = Math.max(8, Math.min(W-tag.offsetWidth-8, lemonSpot.x-tag.offsetWidth/2));
     tag.style.transform = `translate(${x}px,${lemonSpot.y-lemonSpot.ry-tag.offsetHeight-6}px)`;
     return;
