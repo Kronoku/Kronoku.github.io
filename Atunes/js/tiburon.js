@@ -81,6 +81,22 @@ function whaleFinSkin(){
   for(let i=0;i<46;i++){ q.fillStyle = `rgba(222,242,238,${rand(.35,.8)})`; q.beginPath(); q.arc(rand(12,500),rand(12,500),rand(3,8),0,7); q.fill(); }
   const tx = new THREE.CanvasTexture(k); tx.wrapS = tx.wrapT = THREE.RepeatWrapping; return tx;
 }
+// piel de la aleta pectoral: la misma del cuerpo, con manchas en filas, fibras a lo largo, borde gastado y cicatrices. Abajo va la raíz, a la izquierda el borde que corta el agua
+function* pielPectoral(){
+  const w = 768, h = 1536, k = layer(w,h), q = k.getContext('2d'), img = q.createImageData(w,h), px = img.data, k2 = layer(w/2,h/2), q2 = k2.getContext('2d');
+  for(let j=0;j<h;j++){ if(j%16===0) yield; const u = 1-j/h;
+    for(let i=0;i<w;i++){ const x = i/w, n = noise(i*.02,j*.012)*.6+noise(i*.08,j*.05)*.4, fib = noise(i*.13+noise(i*.01,j*.01)*4,j*.008), o = (j*w+i)*4;
+      const filo = Math.exp(-x*16)*.5, fino = Math.max(0,(x-.8)/.2), l = (.74+n*.42+(fib-.5)*.26+(Math.random()-.5)*.05)*(1-.55*Math.exp(-((u/.2)**2)))*(1-.16*u), m = filo*.4+fino*fino*.25;
+      const c0 = [27,45,58]; for(let z=0;z<3;z++) px[o+z] = (c0[z]+([120,146,154][z]-c0[z])*m)*l; px[o+3] = 255; } }
+  q.putImageData(img,0,0); q2.fillStyle = '#777'; q2.fillRect(0,0,w/2,h/2); q2.globalAlpha = .55; q2.filter = 'grayscale(1) contrast(2.2)'; q2.drawImage(k,0,0,w/2,h/2); q2.filter = 'none'; q2.globalAlpha = 1; yield;
+  const mancha = (x,y,r,a) => { q.fillStyle = `rgba(226,244,240,${a})`; q.beginPath(); q.ellipse(x,y,r*.92,r*1.25,0,0,7); q.fill(); };
+  for(let f=0;f<17;f++) for(let g=0;g<6;g++){ const u = .1+f*.053, x = .1+(g+(f%2)*.5)*.15; if(x > .92 || noise(f*3.1,g*5.7) < .24) continue; mancha((x+rand(-.022,.022))*w,(1-u+rand(-.008,.008))*h,rand(9,15)*(1.12-u*.55)*(1-Math.abs(x-.4)*.5),.55-u*.25); }
+  for(let i=0;i<230;i++){ const u = Math.random()**1.3; mancha(rand(.01,.2)*w,(1-u)*h,rand(2,4.5),rand(.2,.45)); }                    // puntitos en el borde de ataque
+  for(let i=0;i<5;i++){ const x = rand(.2,.75)*w, y = rand(.12,.9)*h, a = rand(-.7,.7), L = rand(40,150); for(const [z,s,c1,c2] of [[q,1,'#8fa6ae70','#0c1c2866'],[q2,.5,'#3a3a3a','#b0b0b0']]) for(const [d,col] of [[0,c1],[2.4,c2]]){ z.strokeStyle = col; z.lineWidth = 2.6*s; z.lineCap = 'round'; z.beginPath(); z.moveTo(x*s,(y+d)*s); z.quadraticCurveTo((x+Math.cos(a)*L*.5+9)*s,(y+Math.sin(a)*L*.5+d)*s,(x+Math.cos(a)*L)*s,(y+Math.sin(a)*L+d)*s); z.stroke(); } }
+  // la raíz se desvanece sobre la panza: no se ve dónde empieza la aleta
+  q.globalCompositeOperation = 'destination-out'; const g = q.createLinearGradient(0,h,0,h*.68); for(const [p,a] of [[0,1],[.35,1],[.6,.6],[.8,.18],[1,0]]) g.addColorStop(p,`rgba(0,0,0,${a})`); q.fillStyle = g; q.fillRect(0,0,w,h);
+  const tx = new THREE.CanvasTexture(k); tx.anisotropy = 8; tx.userData = {bump:new THREE.CanvasTexture(k2)}; return tx;
+}
 const wEye = eyeMat('#6f8f98','#41606c',.6);
 function* makeWhale(){
   const group = new THREE.Group(), phong = o => wetMat({shininess:9, specular:0x1c3440, ...o},460,1.7), add = (g,m) => addPart(group,g,m);
@@ -90,8 +106,9 @@ function* makeWhale(){
     const near = Math.sqrt(1-s/.062), d = v-wMouth(s), h = Math.max(.003,(profile(s,WP)[0]+profile(s,WP)[1])/2);
     return [1-.1*near*Math.exp(-((d*h/.0046)**2))*Math.min(1,h/.012), d<0 ? .006*near*clamp(-d*h/.004) : 0]; }}), phong({map:skin, bumpMap:skin.userData.bump, bumpScale:7}));
   yield;
-  const fm = phong({map:whaleFinSkin()}), pm = wetMat({shininess:6, specular:0x101c24, map:fm.map, color:0x5c727e},460,.7);
+  const fm = phong({map:whaleFinSkin()});
   yield;
+  const pt = yield* pielPectoral(), pecho = phong({transparent:true, map:pt, bumpMap:pt.userData.bump, bumpScale:5}); yield;
   const flap = (l,t,th,z,m=fm) => add(blade(l,t,th,{planar:4,z}),m);
   flap([[-.32,-.006],[-.4,-.045],[-.502,-.205]],[[-.432,.004],[-.462,-.07],[-.512,-.196]],.008);
   flap([[-.32,.006],[-.385,.06],[-.462,.128]],[[-.432,-.004],[-.437,.05],[-.47,.12]],.008);
@@ -100,18 +117,14 @@ function* makeWhale(){
   flap([[-.08,.044],[-.11,.082],[-.142,.087]],[[-.138,.034],[-.13,.06],[-.149,.081]],.006);
   flap([[-.2,.026],[-.22,.054],[-.245,.058]],[[-.25,.018],[-.238,.04],[-.25,.053]],.005);
   for(const side of [-1,1]){
-    flap([[.3,.02],[.215,.05],[.1,.17]],[[.2,.03],[.165,.09],[.085,.16]],.011,(x,y,u) => side*(.045+.15*u),pm);
+    // aleta pectoral: larga, curva y gruesa; la raíz se ensancha y se hunde en el cuerpo
+    add(blade([[.305,.03],[.232,.092],[.045,.205]],[[.15,.035],[.185,.1],[.05,.214]],.0115,{n:48,m:22,raiz:1.6,z:(x,y,u) => side*(.036+.2*u-.07*u*u)}),pecho);
     const [t,bt] = profile(EYE_S,WP), y = EYE_V*t+wLift(EYE_S);
     add(eyeBall(.5-EYE_S,y,side*((t+bt)*wWide(EYE_S)-.0006),.0052,side),wEye);
   }
-  // rémoras que lo acompañan
-  const rm = phong({color:0x24434f});
-  for(const [x,y,z,l] of [[.12,-.135,.05,.075],[.07,-.158,.02,.06],[-.01,-.128,.05,.085],[.17,-.122,-.02,.06],[-.07,-.142,.01,.055]]){
-    const b = new THREE.SphereGeometry(.5,20,12); b.scale(l,l*.13,l*.1); b.translate(x,y,z); add(b,rm);
-    const f = fin([[-l*.42,0],[-l*.52,-l*.03],[-l*.62,-l*.11],[-l*.55,0],[-l*.62,l*.11],[-l*.52,l*.03]]); f.translate(x,y,z); add(f,rm);
-  }
+  yield* makeAmigos();                                   // sus acompañantes: js/acompanantes.js
   // se sube a la tarjeta gráfica por partes, para que no haya tirón al aparecer
-  for(const m of [skin,skin.userData.bump,fm.map,wEye.map]){ yield; bg.initTexture(m); }
+  for(const m of [skin,skin.userData.bump,pt,pt.userData.bump,fm.map,wEye.map]){ yield; bg.initTexture(m); }
   yield; wScene.add(group); bg.compile(wScene,cam);
   yield; if(!veils) makeVeils();
   yield; gl.compile(enterScene,cam); return group;       // y lo de la puerta, para que no haya tirón al usarla
@@ -126,7 +139,7 @@ addEventListener('click', e => {
   const at = {x:e.clientX, y:e.clientY};
   if(enter) return;
   if(!onLemon(at)){
-    if(gateReady() && onGate(at)) goIn(); else if(onShip(at)) shoot(); else if(onCastle(at)) openGate();
+    if(gateReady() && onGate(at)) goIn(); else if(onShip(at)) shoot(); else if(onCastle(at)) moveGate();
     return;
   }
   const now = performance.now();
@@ -161,6 +174,6 @@ function drawWhale(now,dt){
   g.position.set((x-W/2)*whale.dir, H/2-H*(whale.y+Math.sin(t*.22)*.018), 0);
   g.rotation.set(.13+Math.sin(t*STROKE*.5)*.02, (whale.dir>0?0:Math.PI)+whale.dir*(.45+Math.sin(t*.17)*.08)-Math.sin(t*STROKE-.4)*.028, Math.cos(t*.22)*.025+.02);
   g.scale.setScalar(L);
-  swimWhale(g,t);
+  swimWhale(g,t); stepAmigos(g,L);
   clear0(RT.whale); bg.render(wScene,cam); return true;
 }

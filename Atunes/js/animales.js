@@ -33,7 +33,7 @@ function blade(lead,trail,thick,o={}){
   const N = o.n||18, M = o.m||8, pos = [], uv = [], idx = [], q = (p,t,n) => (1-t)**2*p[0][n]+2*t*(1-t)*p[1][n]+t*t*p[2][n];
   for(const face of [1,-1]) for(let i=0;i<=N;i++) for(let j=0;j<=M;j++){
     const u = 1-(1-i/N)**1.5, tipR = u>.86 ? Math.sqrt(Math.max(0,1-((u-.86)/.14)**2)) : 1, w = .4+((j/M)**1.6-.4)*tipR, x = q(lead,u,0)+(q(trail,u,0)-q(lead,u,0))*w, y = -(q(lead,u,1)+(q(trail,u,1)-q(lead,u,1))*w);
-    const z = face*thick*Math.sqrt(j/M)**1.6*(1-(j/M)**1.6)*2.6*(1-u*.8)*tipR;
+    const z = face*thick*(1+(o.raiz||0)*(1-u)**3)*Math.sqrt(j/M)**1.6*(1-(j/M)**1.6)*2.6*(1-u*.8)*tipR;
     pos.push(x,y,(o.z?o.z(x,y,u):0)+z); uv.push(...(o.planar?[x*o.planar,y*o.planar]:[w,u]));
     if(i<N && j<M){ const n = (face>0?0:(N+1)*(M+1))+i*(M+1)+j; idx.push(n,n+1,n+M+1,n+1,n+M+2,n+M+1); }
   }

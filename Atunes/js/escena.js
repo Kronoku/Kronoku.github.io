@@ -17,7 +17,7 @@ put(backGeo,shader(GLL+`uniform sampler2D whaleT,sandA,sandB; uniform vec4 sh[3]
         vec3 ca = caust(vec2((p.x-R.x*.5)*z*.0052*900./max(R.y,500.),z*1.25)*.62+.371)*smoothstep(0.,.35,q);
         vec3 r = al*(s*(sat(dot(n,SUN))*.8+ca*1.15)*mix(ao,1.,.15)+vec3(.06,.17,.23)*ao); r += .03*ggx(n,SUN,.55)*s*ao;
         for(int i=0;i<4;i++){ if(LP[i].w<=0.) continue; vec2 d = vec2(LP[i].x-p.x,(p.y-LP[i].y-LP[i].w*.12)*2.1); float t = length(d)/LP[i].w; r += al*LC[i]*pow(sat(1.-t/1.7),2.)*(.55+.45*n.z+n.x*sign(d.x)*.5)*.75; }
-        { vec2 e = (p-spot.xy)/(spot.z*vec2(1.5,.5)); r += al*vec3(.8,.96,.9)*spot.w*exp(-dot(e,e)*1.6)*(.7+.5*n.z); }
+        { vec2 e = (p-spot.xy)/(spot.z*vec2(1.5,.5)); r += al*vec3(1.,.9,.62)*spot.w*1.25*exp(-dot(e,e)*1.6)*(.7+.5*n.z); }
         r = mix(water(p),r,smoothstep(-.12,.4,q)*.9+.1); c = mix(c,r,a.a); } }
     gl_FragColor = vec4(c,1.); }`,{},{transparent:false}),0);
 // los atunes, cuando van por atrás
@@ -35,9 +35,9 @@ function stepSchool(){
   fishGeo.attributes.position.needsUpdate = true;
 }
 // barco, castillo y limón
-const OBJ = `uniform sampler2D A,B,E; uniform float kind,far; 
+const OBJ = `uniform vec4 spot; uniform sampler2D A,B,E; uniform float kind,far; 
   void main(){ vec4 a = texture2D(A,v); if(a.a < .004) discard; vec4 b = texture2D(B,v), e = texture2D(E,v); vec3 al = lin(a.rgb), c; vec3 n = vec3(b.xy*2.-1.,0.); n.z = sqrt(max(.04,1.-dot(n.xy,n.xy)));
-    if(kind > 1.5){ vec4 ry = texture2D(rays,vec2(p.x/R.x,1.-p.y/R.y)); c = al*vec3(.86,1.,1.)*(1.02-ry.g*.4)+al*caust(p/230.)*smoothstep(6.,-24.,L.y)*.9; for(int i=0;i<4;i++) if(LP[i].w>0.) c += al*LC[i]*.4*pow(sat(1.-length(LP[i].xy-p)/(LP[i].w*2.4)),2.); }
+    if(kind > 1.5){ vec4 ry = texture2D(rays,vec2(p.x/R.x,1.-p.y/R.y)); c = al*vec3(.86,1.,1.)*(1.02-ry.g*.4)+al*caust(p/230.)*smoothstep(6.,-24.,L.y)*.9; c += al*vec3(1.,.92,.68)*spot.w*(.35+.75*sat((p.x-spot.x)/spot.z*.7+.5)*sat((spot.y-p.y)/spot.z+.55)); for(int i=0;i<4;i++) if(LP[i].w>0.) c += al*LC[i]*.4*pow(sat(1.-length(LP[i].xy-p)/(LP[i].w*2.4)),2.); }
     else { float foot = smoothstep(9.,-16.,L.y); if(kind < .5) al = lin(a.rgb/a.a); c = pbr(p,al,n,b.b,kind<.5?0.:b.a,mix(.45,1.,foot)*(kind<.5?mix(.35,1.,b.a):1.),far,300.,kind<.5?b.a:1.);
       if(kind < .5) c += vec3(.05,.2,.26)*pow(1.-n.z,2.)*sat(n.y*.6+.5)*b.a;
       float fl = .9+.1*ns(vec2(T*2.3,floor(e.b*12.+.5)*7.)); vec3 glow = kind > .5 ? vec3(1.,.72,.34) : vec3(1.,.6,.2); c += al*glow*e.g*2.6*fl+glow*mix(vec3(1.),vec3(1.,1.3,2.1),e.r*.35)*e.r*e.r*3.4*fl; }
@@ -61,21 +61,38 @@ function stepBarrels(){
 }
 // la puerta se sigue pintando aparte; aquí entra como una textura pequeña
 const gateU = {A:{value:null}, fog:{value:0}}, gateGeo = quadGeo(), gateMesh = put(gateGeo,shader(GLL+'uniform sampler2D A; uniform float fog; void main(){ vec4 a = texture2D(A,v); vec3 c = lin(a.rgb/max(a.a,.01)); gl_FragColor = vec4(c*mix(.5,1.9,fog),a.a); }',gateU),21);
-// faros del barco: conos de luz con polvo que barren despacio
-// x, y: de dónde salen; a: hacia dónde (0 = derecha, positivo = hacia abajo); sway: cuánto barren; len: alcance; k: fuerza
-const FAROS = [{x:22,y:-73,a:Math.PI+.42,sway:.2,len:330,k:1,w:.16}, {x:48,y:-87,a:-.5,sway:.17,len:250,k:.6,w:.13}, {x:-25,y:-79,a:Math.PI-.27,sway:.07,len:300,k:.8,w:.11}];
+// luces del barco: salen del propio acero. Las de este lado nacen como un resplandor en la plancha o en las ventanas;
+// las del otro lado (atras) no se ven: solo su luz, que asoma por detrás del barco
+// x, y: de dónde sale, en unidades del barco; a: hacia dónde (0 = popa, positivo = hacia abajo); sway: cuánto se mueve; len: alcance; k: fuerza; ancho: qué tanto se abre
+const FAROS = [
+  {x:-179, y:-38.5, limon:true, sway:.008, w:.31, k:.95, ancho:.05, tono:[1,.93,.7]},                 // proa: alumbran el limón, como si fuera el tesoro
+  {x:-182, y:-43.5, limon:true, sway:.008, w:.23, k:.95, ancho:.05, tono:[1,.93,.7], atras:true},
+  // torre: en cada nivel, una sale de las ventanas de este lado y otra del otro lado, a la misma altura
+  {x:-3,    y:-122.6, a:Math.PI+.33, sway:.03, w:.15, len:250, k:.62, ancho:.08, tono:[1,.95,.8]},       // penúltimo nivel: hacia adelante y arriba
+  {x:-11,   y:-122.6, a:Math.PI+.12, sway:.03, w:.15, len:250, k:.72, ancho:.08, tono:[1,.95,.8], atras:true},
+  {x:-3,    y:-96.7,  a:Math.PI-.35, sway:.03, w:.17, len:240, k:.62, ancho:.08, tono:[1,.95,.8]},       // nivel del medio: hacia adelante y abajo
+  {x:-11,   y:-96.7,  a:Math.PI-.13, sway:.03, w:.17, len:240, k:.72, ancho:.08, tono:[1,.95,.8], atras:true},
+  {x:35.5,  y:-87,    a:.36, sway:.03, w:.13, len:220, k:.62, ancho:.08, tono:[.86,.97,.9]},             // chimenea, hacia atrás y abajo: una de este lado y otra del otro, a la misma altura
+  {x:39.5,  y:-87,    a:.13, sway:.03, w:.13, len:220, k:.7,  ancho:.08, tono:[.86,.97,.9], atras:true},
+];
 for(const f of FAROS){
-  f.geo = quadGeo();
-  put(f.geo,shader(GLL+`uniform float kb,fase; void main(){ float x = L.x, w = .012+x*.115, e = abs(L.y)/w; float d = fb(vec2(x*9.-T*.25+fase,L.y*16.+T*.1)); float s = exp(-e*e*2.2)*pow(max(0.,1.-x),1.6)*(.3+1.1*d)/(1.+x*5.)+exp(-length(L)*95.)*2.;
-    s *= smoothstep(0.,.004,x+.004); gl_FragColor = vec4(vec3(.8,.96,.9)*through(x*1.1)*s*kb,1.); }`,{kb:{value:f.k}, fase:{value:f.x}},{blending:THREE.AdditiveBlending}),21.5);
+  f.geo = quadGeo(); f.u = {kb:{value:f.k}, fase:{value:f.x}, r0:{value:.01}, ancho:{value:f.ancho}, tono:{value:new THREE.Vector3(...f.tono)}, lejos:{value:f.limon?1:0}};
+  put(f.geo,shader(GLL+`uniform float kb,fase,r0,ancho,lejos; uniform vec3 tono; void main(){ float x = L.x, w = r0+max(x,0.)*ancho, e = abs(L.y)/w; float d = fb(vec2(x*9.-T*.25+fase,L.y*16.+T*.1));
+    float fade = mix(pow(max(0.,1.-x),1.6)/(1.+x*5.),smoothstep(1.,.8,x)/(1.+x*2.2),lejos), s = exp(-e*e*2.2)*fade*(.3+1.1*d)*smoothstep(-.002,.004,x);
+    gl_FragColor = vec4(tono*through(x*.8)*s*kb,1.); }`,f.u,{blending:THREE.AdditiveBlending}),f.atras ? 21.5 : 25);
+  if(f.atras) continue;
+  f.ranura = quadGeo();                                          // sin lámpara ni marco: solo el resplandor donde nace la luz
+  put(f.ranura,shader(GLL+`uniform vec3 tono; void main(){ float r = length(L*vec2(1.5,.85)); gl_FragColor = vec4(tono*(exp(-r*r*1.1)*1.7+exp(-r*.95)*.4)*smoothstep(6.,3.,length(L)),1.); }`,{tono:f.u.tono},{blending:THREE.AdditiveBlending}),24);
 }
 function stepBeams(){
-  const s = Math.hypot(shipM.a,shipM.b);
+  const s = Math.hypot(shipM.a,shipM.b), L0 = lemonSpot, tilt = Math.atan2(shipM.b,shipM.a); let glow = 0;
   for(const f of FAROS){
-    const o = new DOMPoint(f.x,f.y).matrixTransform(shipM), len = f.len*s, a = f.a+Math.sin(t*f.w+f.x)*f.sway, ca = Math.cos(a), sa = Math.sin(a), g = f.geo.attributes;
-    [[-.01,-.13],[1,-.13],[-.01,.13],[1,.13]].forEach(([x,y],i) => { g.position.setXYZ(i,o.x+(x*ca-y*sa)*len,o.y+(x*sa+y*ca)*len,0); g.loc.setXY(i,x,y); }); g.position.needsUpdate = g.loc.needsUpdate = true;
-    if(sa > .05){ const y = H-bedH*.42, d = (y-o.y)/sa; U.spot.value.set(o.x+ca*d,y,Math.max(30,d*.17),.9*f.k*Math.max(0,1-d/len)); }   // el que mira hacia abajo deja su mancha de luz en la arena
+    const o = new DOMPoint(f.x,f.y).matrixTransform(shipM), dx = L0.x-o.x, dy = L0.y-o.y, dist = Math.hypot(dx,dy);
+    const len = f.limon ? dist*1.18 : f.len*s, a = (f.limon ? Math.atan2(dy,dx) : f.a+tilt)+Math.sin(t*f.w*2)*f.sway, ca = Math.cos(a), sa = Math.sin(a);
+    const lay = (geo,k,X0,X1,Y) => { const g = geo.attributes; [[X0,-Y],[X1,-Y],[X0,Y],[X1,Y]].forEach(([x,y],i) => { g.position.setXYZ(i,o.x+(x*ca-y*sa)*k,o.y+(x*sa+y*ca)*k,0); g.loc.setXY(i,x,y); }); g.position.needsUpdate = g.loc.needsUpdate = true; };
+    f.u.r0.value = 1.7*s/len; lay(f.geo,len,-.01,1,(f.u.r0.value+f.ancho)*1.5); if(f.ranura) lay(f.ranura,s,-6,6,6); if(f.limon) glow += f.k*.55;
   }
+  U.spot.value.set(L0.x,L0.y+L0.ry*.55,L0.rx*1.25,glow);        // la mancha de luz donde está el limón
 }
 
 // ---------- efectos de pantalla ----------
@@ -122,7 +139,6 @@ function shipLamps(){
   const dot = (x,y,r,v,h) => { const g = c.createRadialGradient(x,y,0,x,y,h); g.addColorStop(0,rgb(0,150*v,0)); g.addColorStop(1,'#000000'); c.globalCompositeOperation = 'lighter'; c.fillStyle = g; c.fillRect(x-h,y-h,h*2,h*2); c.globalCompositeOperation = 'source-over'; c.fillStyle = rgb(255*v,120,(Math.abs(x|0)%12)*21); c.beginPath(); c.arc(x,y,r,0,7); c.fill(); };
   for(const [x,y] of shipHoles) if(noise(x*.7+300,y*3.1) > .66) dot(x,y,.55,.62,3.6);
   for(const [y,a,b] of [[-76,-22.5,11],[-93,-21,9],[-119,-18,7]]) for(let x=a+4.2;x<b-5.4;x+=1.9) if(noise(x*3.3,y) > .42){ c.fillStyle = rgb(170,110,90); c.fillRect(x,y-4.4,1.2,1.8); }
-  for(const [x,y] of [[22,-70],[24,-82],[47,-72],[48,-84],[-25,-76.2]]) dot(x,y-2.8,1.5,FAROS.some(f => Math.hypot(f.x-x,f.y-y+2.8) < 1.5)?1:.62,9);
 }
 let shipHoles = [];
 function buildScene(){

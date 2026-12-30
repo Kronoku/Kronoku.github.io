@@ -40,11 +40,11 @@ function weathered(draw,X0,Y0,w,h,out){
 }
 
 // ---------- la puerta del castillo ----------
-// clic en el castillo: sube el rastrillo y aparece la niebla. clic en la niebla: te absorbe y carga la otra página
-const DESTINO = ruta('FightKnight/'), OPEN_TIME = 1.7, ENTER_TIME = 3.3;
+// clic en el castillo: sube el rastrillo y aparece la niebla; otro clic y vuelve a bajar. clic en la niebla: te absorbe y carga la otra página
+const DESTINO = ruta('FightKnight/'), OPEN_TIME = 1.7, CLOSE_TIME = 1.3, ENTER_TIME = 3.3;
 const GX = -13, GY = -41, GW = 26, GH = 46;          // caja de la puerta, en unidades del castillo
 let castleM = new DOMMatrix(), bars = null, gateMask = null, gateCv = null, enter = null, sparks = [];
-const gate = {t:-1, k:0};                            // t: segundos desde que se abrió; k: qué tan arriba va el rastrillo
+const gate = {t:-1, k:0, u:0, dir:1};                            // t: segundos desde que se abrió; k: qué tan arriba va el rastrillo
 const smooth = (a,b,x) => { const u = clamp((x-a)/(b-a)); return u*u*(3-2*u); };
 const gateBox = () => [castleM.e+GX*castleM.a, castleM.f+GY*castleM.a, GW*castleM.a, GH*castleM.a];
 const gateMid = () => [castleM.e, castleM.f-19*castleM.a];
@@ -119,7 +119,8 @@ const enterScene = quad(`uniform float T,A,k,far,cover,flash; uniform vec2 R,C;
     gl_FragColor = vec4(c,al);
   }`, eU);
 
-function openGate(){ if(gate.t < 0){ gate.t = 0; } }
+// cada clic en el castillo cambia el rumbo: si está abajo sube, si está arriba baja
+function moveGate(){ if(gate.t < 0){ gate.t = 0; gate.dir = 1; } else gate.dir *= -1; }
 function goIn(){
   if(enter) return; const [x,y] = gateMid(); enter = {t:0, x, y, z:1, cx:x, cy:y, gone:false}; document.body.classList.add('entra');
   gl.setPixelRatio(1);                               // en pantallas muy finas, el remolino no necesita tanto detalle
@@ -128,9 +129,11 @@ function goIn(){
 addEventListener('pageshow', e => { if(!e.persisted) return; enter = null; gl.setPixelRatio(Math.min(devicePixelRatio,2)); document.body.classList.remove('entra'); lead.mesh.visible = mate.mesh.visible = true; });
 function stepGate(dt){
   if(gate.t >= 0){
-    gate.t += dt; const u = clamp((gate.t-.08)/OPEN_TIME), e = u*u*(3-2*u);          // sube seguido, con un pulso leve de cadena
-    const before = gate.k; gate.k = u >= 1 ? 1 : clamp(e+.009*Math.sin(u*44)*Math.sin(u*Math.PI));
-    if(gate.k > before && gate.k < 1 && Math.random() < dt*26){ const [x,y,w,h] = gateBox(); burst.push({x:x+Math.random()*w, y:y+h*rand(.75,.95), r:rand(1,3.6), p:Math.random()*7, wait:0}); }
+    gate.t += dt; if(gate.t > .08) gate.u = clamp(gate.u+gate.dir*dt/(gate.dir>0?OPEN_TIME:CLOSE_TIME));          // sube o baja seguido, con un pulso leve de cadena
+    const u = gate.u, before = gate.k, bub1 = (n,y0,y1,r1) => { const [x,y,w,h] = gateBox(); for(let i=0;i<n;i++) burst.push({x:x+Math.random()*w, y:y+h*rand(y0,y1), r:rand(1,r1), p:Math.random()*7, wait:0}); };
+    gate.k = u >= 1 ? 1 : u <= 0 ? 0 : clamp(u*u*(3-2*u)+.009*Math.sin(u*44)*Math.sin(u*Math.PI));
+    if(gate.k !== before && gate.k < 1 && Math.random() < dt*26) bub1(1,.75,.95,3.6);
+    if(gate.dir < 0 && u <= 0){ gate.t = -1; bub1(12,.86,.97,4.5); }                         // golpe al cerrar
     if(gate.k > .3 && Math.random() < dt*(enter?60:15)*gate.k){ const s = castleM.a; sparks.push({x:rand(-11,11), y:rand(-32,0), vx:rand(-5,5), vy:rand(-9,-1), s:rand(.25,.75)*Math.max(1,1.3/s), t:0, l:rand(1.4,3.4), p:Math.random()*7}); }
   }
   for(const p of sparks){ p.t += dt; p.x += (p.vx+Math.sin(p.t*2+p.p)*4)*dt; p.y += p.vy*dt; }

@@ -108,7 +108,8 @@ function makeTuna(){
 // cada atún da vueltas de verdad: pasa al frente, gira hacia lo profundo, regresa allá atrás y vuelve
 const loopOf = p => {                                  // óvalo aplanado, medido para nadar a velocidad pareja
   const w = p.a-p.de, d = Math.max(.3,w*.42), n = 480, P = [], L = [0], f = v => Math.sign(v)*Math.abs(v)**.78;
-  for(let i=0;i<=n;i++){ const a = i/n*Math.PI*2; P.push([w/2*-f(Math.cos(a)),d/2*(1+-f(Math.sin(a)))]); if(i) L.push(L[i-1]+Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1])); }
+  // ∞: cruza de adelante hacia el fondo por el centro de la pantalla, y rodea cada lado
+  for(let i=0;i<=n;i++){ const a = i/n*Math.PI*2; P.push(p.ocho ? [w/2*-Math.cos(a),d/2*(1-Math.sin(a*2))] : [w/2*-f(Math.cos(a)),d/2*(1+-f(Math.sin(a)))]); if(i) L.push(L[i-1]+Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1])); }
   return {d, len:L[n], at:s => { s = ((s%1)+1)%1*L[n]; let a = 0, b = n; while(b-a>1){ const m = (a+b)>>1; if(L[m] < s) a = m; else b = m; } const u = (s-L[a])/(L[b]-L[a]||1); return [mix(P[a][0],P[b][0],u),mix(P[a][1],P[b][1],u)]; }};
 };
 function swimLoop(p,step){
@@ -116,7 +117,8 @@ function swimLoop(p,step){
   const dirAt = s => { const [x0,z0] = o.at(s-h), [x1,z1] = o.at(s+h); return Math.atan2(z1-z0,(x1-x0)*g); }, [x,z] = o.at(p.s), deep = z/o.d;
   let turn = dirAt(p.s+.03)-dirAt(p.s-.03); turn = Math.atan2(Math.sin(turn),Math.cos(turn));
   p.turn = (p.turn||0)+(turn-(p.turn||0))*.08;
-  return {x:(p.de+p.a)/2+x*g*(1-.2*deep), deep, near:1/(1+1.05*deep), yaw:dirAt(p.s), turn:p.turn};
+  const sube = p.ocho ? (o.at(p.s+h)[1]-o.at(p.s-h)[1])/o.d : 0;                    // al irse al fondo sube, al volver baja: así el ∞ se nota de frente
+  return {alto:p.ocho ? (.5-deep)*.24 : 0, nariz:sube, x:(p.de+p.a)/2+x*g*(1-.2*deep), deep, near:1/(1+1.05*deep), yaw:dirAt(p.s), turn:p.turn};
 }
 // nadan desde la cola: el cuerpo va firme, el golpe sale del pedúnculo y la aleta lo sigue tarde. e: qué tan fuerte va
 function wiggle(group,ph,e,turn=0){ bendBody(group, s => -turn*.34*(s-.42)**2+(.009*Math.max(0,1-s*3)**2+(.05+.055*e)*Math.max(0,(s-.28)/.72)**2)*Math.sin(ph-s*3.6), .13*(.4+e)*Math.cos(ph-4.1)); }

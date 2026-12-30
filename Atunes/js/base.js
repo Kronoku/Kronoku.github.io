@@ -21,7 +21,7 @@ const speed = matchMedia('(prefers-reduced-motion: reduce)').matches ? .35 : 1;
 const DEEP = 1500, WALL = -520;                        // qué tan adentro llegan los atunes, y a qué distancia están el castillo y el barco
 // de..a: hasta dónde llega su vuelta (fracción del ancho); giro: 1 pasa al frente hacia la derecha, -1 hacia la izquierda; s: en qué parte de la vuelta empieza
 const lead = {name:'Kronoku', de:-.01, a:.96, giro:1,  y:.33, v:.092, bob:.6,  beat:0,   scale:1,   s:.12};
-const mate = {name:'Limo',    de:.4,  a:.98, giro:-1, y:.5,  v:.07,  bob:.43, beat:2.1, scale:.82, s:.1};
+const mate = {name:'Limo',    de:.03, a:.97, giro:1,  y:.47, v:.08,  bob:.43, beat:2.1, scale:.82, s:.6, ocho:true};   // ocho: su vuelta es un ∞
 
 // ---------- atunes 3D ----------
 const gl = new THREE.WebGLRenderer({alpha:true, antialias:true});
@@ -71,7 +71,7 @@ function showName(size, now){
   if(notice && now > notice.until) notice = null;
   if(notice) over = null;
   tag.classList.toggle('on', !enter && !!(over || notice));
-  cv.style.cursor = gl.domElement.style.cursor = over || onLemon(mouse) || onShip(mouse) || (gate.t<0 && onCastle(mouse)) || (gateReady() && onGate(mouse)) ? 'pointer' : '';
+  cv.style.cursor = gl.domElement.style.cursor = over || onLemon(mouse) || onShip(mouse) || onCastle(mouse) || (gateReady() && onGate(mouse)) ? 'pointer' : '';
   if(notice){
     tag.textContent = notice.text(now);
     const x = Math.max(8, Math.min(W-tag.offsetWidth-8, lemonSpot.x-tag.offsetWidth/2));

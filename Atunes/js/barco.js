@@ -124,6 +124,31 @@ function hullPath(){
   let d = 'M-192-47'; for(let x=-190;x<=190;x+=5) d += `L${x} ${deck(x)}`;
   return d + 'L188-20Q178-13 160-9Q138-2 112 4H-164Q-184 5-187-3Q-188-11-179-16Q-184-30-192-47Z';
 }
+// boquete del torpedo que lo hundió. x, y: centro; rx, ry: tamaño, en unidades del barco
+const BOQUETE = {x:-34, y:-14.5, rx:12.5, ry:8.5};
+function boquete(){
+  const {x,y,rx,ry} = BOQUETE, az = (i,k) => noise(i*7.3+k*31,k*17.7+i*2.9), N = 24;       // azar fijo: sale igual cada vez que se pinta
+  const pt = (i,f=1) => { const a = i/N*Math.PI*2, r = (.8+.36*az(i%N,1)+(i%3?.05:-.07))*f; return [x+Math.cos(a)*rx*r, y+Math.sin(a)*ry*r]; };
+  const poli = (ps,col) => { c.beginPath(); ps.forEach(p => c.lineTo(...p)); c.closePath(); c.fillStyle = col; c.fill(); }, borde = Array.from({length:N},(_,i) => pt(i));
+  // quemado y plancha hundida alrededor
+  c.save(); c.translate(x,y); c.scale(rx,ry); let g = c.createRadialGradient(0,0,.8,0,0,2.1); g.addColorStop(0,'#070809d0'); g.addColorStop(.28,'#0d0c0b66'); g.addColorStop(1,'#0d0c0b00'); c.fillStyle = g; c.fillRect(-2.2,-2.2,4.4,4.4); c.restore();
+  for(let i=0;i<9;i++){ const a = az(i,5)*7+i*.7, r0 = .95, r1 = 1.3+az(i,6)*.75, p = (r,d) => [x+Math.cos(a+d)*rx*r,y+Math.sin(a+d)*ry*r], [A,B,C] = [p(r0,0),p((r0+r1)/2,(az(i,7)-.5)*.22),p(r1,(az(i,8)-.5)*.16)]; line(`M${A}L${B}L${C}`,'#050708cc',.5); line(`M${A[0]} ${A[1]+.35}L${B[0]} ${B[1]+.35}L${C[0]} ${C[1]+.35}`,'#b9826055',.25); }
+  // adentro: oscuro, con cubiertas partidas, cuadernas y tubos
+  c.save(); c.beginPath(); borde.forEach(p => c.lineTo(...p)); c.closePath(); c.clip();
+  g = c.createLinearGradient(0,y-ry,0,y+ry); g.addColorStop(0,'#020405'); g.addColorStop(.6,'#0a1114'); g.addColorStop(1,'#141c1e'); c.fillStyle = g; c.fillRect(x-rx*1.4,y-ry*1.4,rx*2.8,ry*2.8);
+  for(let i=-2;i<=2;i++) line(`M${x+i*5.2+1} ${y-ry*1.4}Q${x+i*4.4} ${y} ${x+i*5+1.5} ${y+ry*1.4}`,'#232d31',1.1);
+  for(const [Y,a,b,d] of [[-3.4,-14,-1.5,1.6],[-3.6,4.5,15,-1.2],[3.2,-15,3.5,2.2]]){ poli([[x+a,y+Y],[x+b,y+Y+d],[x+b-.8,y+Y+d+1.5],[x+a,y+Y+1.3]],'#4b565a'); line(`M${x+a} ${y+Y}L${x+b} ${y+Y+d}`,'#8a979b',.35); }
+  line(`M${x-13} ${y-6}Q${x-4} ${y-6.6} ${x-1.5} ${y-2.5}M${x+13} ${y+1}Q${x+6} ${y+.4} ${x+5.6} ${y+5}`,'#6b3f27',.95); line(`M${x+3} ${y-9}L${x+2.2} ${y-1.4}`,'#59656a',.6);
+  c.restore();
+  // jirones de plancha: la mayoría doblados hacia adentro, unos pocos hacia afuera
+  for(let i=0;i<N;i++){
+    if(az(i,9) < .2) continue; const fuera = az(i,2) > .8, w = .9+az(i,3)*.7, A = pt(i,1.06), B = pt(i+w,1.06), hondo = fuera ? 1.2+az(i,4)*.14 : .93-az(i,4)*.42, giro = (az(i,6)-.5)*.9;
+    const T = pt(i+w*.3+giro,hondo), S = pt(i+w*.72+giro,hondo+(az(i,7)-.5)*.2), arriba = Math.sin(i/N*Math.PI*2) < .1;                       // punta rasgada, no en pico
+    const h = c.createLinearGradient((A[0]+B[0])/2,(A[1]+B[1])/2,(T[0]+S[0])/2,(T[1]+S[1])/2+.01); h.addColorStop(0,arriba?'#30262300':'#4b302900'); h.addColorStop(.3,arriba?'#453934':'#7a5d50'); h.addColorStop(1,fuera?'#a3938a':arriba?'#1d2426':'#9d9087');
+    c.beginPath(); c.moveTo(...A); c.quadraticCurveTo((A[0]+T[0])/2+.5,(A[1]+T[1])/2-.4,...T); c.lineTo((T[0]+S[0])/2+(az(i,8)-.5)*1.4,(T[1]+S[1])/2+(az(i,5)-.5)*1.2); c.lineTo(...S); c.quadraticCurveTo((B[0]+S[0])/2-.4,(B[1]+S[1])/2+.3,...B); c.closePath(); c.fillStyle = h; c.fill();
+    line(`M${T}L${S}`,arriba?'#b5a69a88':'#e6d8cbaa',.3); line(`M${S}L${B}`,'#04060788',.3);
+  }
+}
 function drawShip(){
   shipHoles = [];
   // hélices, ejes y timón
@@ -172,6 +197,7 @@ function drawShip(){
     c.beginPath(); c.arc(x,y+.1,.6,0,7); c.fillStyle = '#0b1218'; c.fill();
   }
   for(let i=0;i<7;i++) box(-176.5+i*.25,-15+i*2.4,1.6,.45,'#e8e4d8aa');    // marcas de calado
+  boquete();
   c.restore();
   line(`M-192-47L-190-45.6${Array.from({length:76},(_,i)=>`L${-190+i*5} ${deck(-190+i*5)}`).join('')}`,'#b8935c',1.1);
   // emblema dorado, escobén y ancla
@@ -205,14 +231,6 @@ function drawShip(){
   c.beginPath(); c.ellipse(39.3,-105.4,8.6,1.7,0,0,7); c.fillStyle = '#0b0f13'; c.fill();
   line('M31-105.6Q39-110 47.6-105.6M36-107.4V-105M42-107.6V-105','#6c777f',.4);
   line('M27-60L34-101M29-60L35.6-101M43-60L45.6-100','#d0d8db77',.5);
-  // plataformas con reflectores
-  for(const [x,y] of [[22,-70],[24,-82],[47,-72],[48,-84]]){
-    box(x-4,y,8,1,'#5d6972'); line(`M${x-3} ${y+1}L${x+(x<30?3:-3)} ${y+5}`,'#4b565f',.5);
-    c.beginPath(); c.arc(x,y-2.8,2.6,0,7); c.fillStyle = '#6e7a82'; c.fill();
-    const g = c.createRadialGradient(x-.8,y-3.6,.1,x,y-2.8,2.1); g.addColorStop(0,'#f6fdff'); g.addColorStop(1,'#7fa3b4');
-    c.beginPath(); c.arc(x,y-2.8,2,0,7); c.fillStyle = g; c.fill(); line(`M${x} ${y-4.8}v4M${x-2} ${y-2.8}h4`,'#3a4750',.2);
-  }
-
   // torre de mando
   path('M-21-59C-19-78-17-96-15.5-120H4.5C5.5-98 8-78 12-59Z', grad(-20,0,11,0,'#8b979e','#c2cbd0','#a1adb3','#6b7780','#3f4a53'));
   for(let y=-63;y>-119;y-=4.6) line(`M${-20.4+(-59-y)*.085} ${y}Q-5 ${y+1} ${11-(-59-y)*.11} ${y}`,'#1f29314d',.28);

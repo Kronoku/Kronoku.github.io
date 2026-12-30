@@ -96,6 +96,8 @@ const bk = {raw:{value:null}, bare:{value:null}, macro:{value:null}, box:{value:
 const objBake = full(GLN+`uniform sampler2D raw,bare,macro; uniform vec4 box; uniform float res; uniform int kind,mode,guns;
   float deck(float x){ vec2 S[8]; S[0]=vec2(-192,-47);S[1]=vec2(-160,-40);S[2]=vec2(-125,-35);S[3]=vec2(-95,-33.5);S[4]=vec2(-60,-36);S[5]=vec2(80,-36);S[6]=vec2(130,-34);S[7]=vec2(190,-31);
     float y = S[7].y; for(int i=0;i<7;i++) if(x < S[i+1].x){ float u = sat((x-S[i].x)/(S[i+1].x-S[i].x)); y = mix(S[i].y,S[i+1].y,u*.5+u*u*(3.-2.*u)*.5); break; } return y; }
+  // boquete: 1 adentro; y: anillo de plancha rota alrededor
+  vec2 hueco(vec2 l){ if(kind!=1) return vec2(0.); float d = length((l-vec2(${BOQUETE.x.toFixed(1)},${BOQUETE.y.toFixed(1)}))/vec2(${BOQUETE.rx.toFixed(1)},${BOQUETE.ry.toFixed(1)})); return vec2(smoothstep(1.12,.95,d),smoothstep(1.75,1.05,d)); }
   vec4 tex(vec2 l){ return texture2D(raw,vec2((l.x-box.x)/box.z,1.-(l.y-box.y)/box.w)); }
   float scar(vec2 p, float s){ float a = s*2.4-1.1, c = cos(a), d = sin(a); vec2 q = vec2(c*p.x+d*p.y,c*p.y-d*p.x); float w = abs(ns(vec2(q.x*.045+s*31.,q.y*.85+s*17.))-.5); return smoothstep(.02,.004,w)*smoothstep(.6,.72,ns(vec2(q.x*.07+s*9.,q.y*.3+50.))); }
   // qué hay en cada punto: x altura, y óxido, z pintura caída, w percebe
@@ -108,6 +110,7 @@ const objBake = full(GLN+`uniform sampler2D raw,bare,macro; uniform vec4 box; un
       b = barnacle(l*.52,(hull?mix(.03,.6,low):.0)*smoothstep(.42,.66,ns(l*.09+vec2(33.,5.)))); }
     else { float low = sat((l.y+95.)/95.), blot = ns(l*.07+vec2(20.,0.))*.6+ns(l*.3+vec2(0.,40.))*.4, fine = ns(l*2.2); weed = min(.7,max(0.,blot*.65+fine*.35-.6+low*.19)*2.7);
       float cr = smoothstep(.012,.003,abs(ns(l*.12+vec2(90.,7.))+ns(l*.6)*.25-.62)); bare_ = cr; h -= cr*.55; h += fine*.12+weed*.25*ns(l*5.); b = barnacle(l*.62,.5*smoothstep(-34.,-4.,l.y)*smoothstep(.42,.62,ns(l*.11+vec2(3.,71.)))); }
+    vec2 hu = hueco(l); float lim = 1.-hu.x; rust = max(rust*lim,(hu.y-hu.x)*smoothstep(.35,.7,fb(l*.7+3.))*.8); bare_ *= 1.-hu.y; weed *= 1.-hu.y*.8; b *= 1.-hu.y;
     h += b.x*.95; hole = b.z; return vec4(h,min(.85,rust),bare_,b.y); }
   void main(){ vec2 l = vec2(box.x+v.x*box.z,box.y+(1.-v.y)*box.w); vec4 s = tex(l); float al = s.a;
     if(guns==1){ vec4 d = abs(s-texture2D(bare,v)); al *= smoothstep(.02,.06,d.r+d.g+d.b+d.a); }
@@ -120,7 +123,7 @@ const objBake = full(GLN+`uniform sampler2D raw,bare,macro; uniform vec4 box; un
       c = mix(c,vec3(.58,.56,.48)*(.68+.4*fine)*(1.-ho*.78),w.w); gl_FragColor = vec4(c,al); }
     else { float e = max(.16,1./res); vec3 n = vec3(ma.xy*2.-1.,0.); if(ma.a < .5) n = vec3(0.);
       if(kind==1 && l.y > deck(l.x)+.3){ float u = sat((l.y-deck(l.x))/38.); n.y = mix(.16,-.62,u*u); n.x = -.6*smoothstep(-130.,-190.,l.x)+.45*smoothstep(130.,190.,l.x); }
-      float hx = wear(l+vec2(e,0.),x1,x2).x-w.x, hy = wear(l+vec2(0.,e),x1,x2).x-w.x; vec2 g = clamp(vec2(-hx,hy)/e*(kind==1?.42:.5),-1.3,1.3);
+      n.xy *= 1.-hueco(l).x; float hx = wear(l+vec2(e,0.),x1,x2).x-w.x, hy = wear(l+vec2(0.,e),x1,x2).x-w.x; vec2 g = clamp(vec2(-hx,hy)/e*(kind==1?.42:.5),-1.3,1.3);
       n.z = sqrt(max(.08,1.-dot(n.xy,n.xy))); n = normalize(vec3(n.xy+g*n.z,n.z)); float ro, me;
       if(kind==1){ ro = mix(.44,.3,w.z); ro = mix(ro,.86,max(w.y,min(1.,we*1.5))); ro += (fine-.5)*.16; me = mix(.18,.85,w.z)*(1.-w.y)*(1.-min(1.,we*1.6)); }
       else { ro = mix(.74,.36,ma.b)+(fine-.5)*.18; ro = mix(ro,.9,we); me = 0.; } ro = mix(ro,.8,w.w); me *= 1.-w.w;
