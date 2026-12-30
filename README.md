@@ -46,7 +46,7 @@
     <td width="50%" align="center">
       <a href="https://kronoku.github.io/FightKnight/"><img src="https://raw.githubusercontent.com/Kronoku/Kronoku.github.io/main/comun/img/readme/fightknight.webp" alt="Dos espadas luchando sobre agua negra, entre chispas" width="100%"></a>
       <br><a href="https://kronoku.github.io/FightKnight/"><b>FightKnight</b></a>
-      <br>Fuego contra hielo. Ninguna cede.
+      <br>Fight
     </td>
     <td width="50%" align="center">
       <a href="https://github.com/Kronoku/TranslateScreen"><img src="https://raw.githubusercontent.com/Kronoku/Kronoku.github.io/main/comun/img/readme/traductor.jpg" alt="Hello se convierte en Hola" width="100%"></a>
@@ -58,12 +58,12 @@
     <td width="50%" align="center">
       <a href="https://kronoku.github.io/Atunes/"><img src="https://raw.githubusercontent.com/Kronoku/Kronoku.github.io/main/comun/img/readme/atun.jpg" alt="La cabeza de un atún nadando, de cerca" width="100%"></a>
       <br><a href="https://kronoku.github.io/Atunes/"><b>Atunes</b></a>
-      <br>Te está juzgando.
+      <br>:v
     </td>
     <td width="50%" align="center">
       <a href="https://kronoku.github.io/Patos/"><img src="https://raw.githubusercontent.com/Kronoku/Kronoku.github.io/main/comun/img/readme/pato.jpg" alt="Un pato de hule, de cerca" width="100%"></a>
       <br><a href="https://kronoku.github.io/Patos/"><b>Patos</b></a>
-      <br>Cuac.
+      <br>Quack
     </td>
   </tr>
 </table>
