@@ -27,7 +27,7 @@
 <h2 align="center">Bajo el agua</h2>
 
 <p align="center">
-  <a href="https://kronoku.github.io/Atunes/"><img src="https://raw.githubusercontent.com/Kronoku/Kronoku.github.io/main/comun/img/readme/pecera.webp" alt="Dos atunes y un tiburón ballena nadan sobre un castillo y un acorazado hundido" width="100%"></a>
+  <a href="https://kronoku.github.io/Atunes/"><img src="https://raw.githubusercontent.com/Kronoku/Kronoku.github.io/main/comun/img/readme/pecera.webp" alt="Dos atunes nadan sobre un castillo y un acorazado hundido" width="100%"></a>
 </p>
 
 <p align="center">
