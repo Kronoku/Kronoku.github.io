@@ -1,119 +1,16 @@
-// Los atunes, y las piezas comunes para animales 3D
-
-// largo recorrido sobre la piel: evita que la textura se estire en el hocico
-function arcOf(P,end){
-  const n = 900, l = new Float32Array(n+1); let ph = 0;
-  const S = i => end*(i/n)**2;
-  for(let i=1;i<=n;i++){ const [a,b] = profile(S(i),P), h = (a+b)/2; l[i] = l[i-1]+Math.hypot(S(i)-S(i-1),h-ph); ph = h; }
-  return {total:l[n], at:s => { const f = Math.sqrt(Math.max(0,Math.min(1,s/end)))*n, i = Math.min(n-1,f|0); return (l[i]+(l[i+1]-l[i])*(f-i))/l[n]; },
-    inv:u => { let a = 0, b = n; while(b-a>1){ const m = (a+b)>>1; if(l[m] < u*l[n]) a = m; else b = m; } return S(a+(u*l[n]-l[a])/(l[b]-l[a]||1)); }};
-}
-// cuerpo torneado; o.skin(s,v) empuja la piel hacia adentro (boca) y o.lift(s) sube el eje
-function lathe(P,end,arc,N,M,o){
-  const pos = [], uv = [], idx = [];
-  for(let i=0;i<=N;i++){
-    const u = (i/N)**1.25, s = arc.inv(u), [top,bot] = profile(s,P), wide = (top+bot)*o.wide(s), up = o.lift ? o.lift(s) : 0;
-    for(let j=0;j<=M;j++){
-      const a = j/M*Math.PI*2, v = Math.sin(a), [k,back] = o.skin(s,v);
-      pos.push(.5-s-back, up+v*(v>0?top:bot)*k, Math.cos(a)*wide*k); uv.push(u,(v+1)/2);
-      if(i<N && j<M){ const n = i*(M+1)+j; idx.push(n,n+1,n+M+1,n+1,n+M+2,n+M+1); }
-    }
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
-  g.setIndex(idx); g.computeVertexNormals();
-  const nr = g.attributes.normal;                    // une la costura de la malla
-  for(let i=0;i<=N;i++){ const a = i*(M+1), b = a+M, x = nr.getX(a)+nr.getX(b), y = nr.getY(a)+nr.getY(b), z = nr.getZ(a)+nr.getZ(b), l = Math.hypot(x,y,z)||1;
-    nr.setXYZ(a,x/l,y/l,z/l); nr.setXYZ(b,x/l,y/l,z/l); }
-  return g;
-}
-// aleta con grosor: borde de ataque redondeado y borde de salida fino (y hacia abajo)
-function blade(lead,trail,thick,o={}){
-  const N = o.n||18, M = o.m||8, pos = [], uv = [], idx = [], q = (p,t,n) => (1-t)**2*p[0][n]+2*t*(1-t)*p[1][n]+t*t*p[2][n];
-  for(const face of [1,-1]) for(let i=0;i<=N;i++) for(let j=0;j<=M;j++){
-    const u = 1-(1-i/N)**1.5, tipR = u>.86 ? Math.sqrt(Math.max(0,1-((u-.86)/.14)**2)) : 1, w = .4+((j/M)**1.6-.4)*tipR, x = q(lead,u,0)+(q(trail,u,0)-q(lead,u,0))*w, y = -(q(lead,u,1)+(q(trail,u,1)-q(lead,u,1))*w);
-    const z = face*thick*Math.sqrt(j/M)**1.6*(1-(j/M)**1.6)*2.6*(1-u*.8)*tipR;
-    pos.push(x,y,(o.z?o.z(x,y,u):0)+z); uv.push(...(o.planar?[x*o.planar,y*o.planar]:[w,u]));
-    if(i<N && j<M){ const n = (face>0?0:(N+1)*(M+1))+i*(M+1)+j; idx.push(n,n+1,n+M+1,n+1,n+M+2,n+M+1); }
-  }
-  const half = idx.length/2; for(let i=half;i<idx.length;i+=3) [idx[i],idx[i+1]] = [idx[i+1],idx[i]];
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
-  g.setIndex(idx); g.computeVertexNormals();
-  // las normales deben mirar hacia afuera en cada cara
-  const nr = g.attributes.normal, h = nr.count/2; let sum = 0; for(let i=0;i<h;i++) sum += nr.getZ(i);
-  if(sum < 0) for(let i=0;i<nr.count;i++) nr.setXYZ(i,-nr.getX(i),-nr.getY(i),-nr.getZ(i));
-  return g;
-}
-// reflejos de la superficie bailando sobre el lomo
-const cTex = new THREE.CanvasTexture(caustic), cTime = {value:0};
-cTex.wrapS = cTex.wrapT = THREE.RepeatWrapping;
-function wetMat(o,size,power){
-  const m = new THREE.MeshPhongMaterial({side:THREE.DoubleSide, ...o});
-  m.onBeforeCompile = sh => {
-    Object.assign(sh.uniforms, {cMap:{value:cTex}, cT:cTime, cS:{value:size}, cK:{value:power}});
-    sh.fragmentShader = 'uniform sampler2D cMap; uniform float cT, cS, cK;\n' + sh.fragmentShader.replace('#include <output_fragment>', `
-      vec2 cq = vec2(-vViewPosition.x, vViewPosition.y*.45 - vViewPosition.z*.9)/cS;
-      float ca = texture2D(cMap, cq+vec2(cT*.03,cT*.02)).a * texture2D(cMap, cq*1.27+vec2(-cT*.026,.4)).a;
-      outgoingLight += (diffuseColor.rgb*.8+vec3(.03,.06,.07)) * ca * cK * smoothstep(-.15,.85,normal.y);
-      #include <output_fragment>`);
-  };
-  return m;
-}
-function addPart(group,g,m){
-  g.userData.base = g.attributes.position.array.slice(); g.userData.nor = g.attributes.normal.array.slice();
-  const e = new THREE.Mesh(g,m); e.frustumCulled = false; group.add(e);
-}
-// dobla todo el animal a lo largo de una curva z(s); también gira las normales
-const spineX = new Float32Array(98), spineZ = new Float32Array(98);
-function bendBody(group,z){
-  spineX[0] = .5;
-  for(let i=0;i<98;i++){ spineZ[i] = z(i/80); if(i){ const d = spineZ[i]-spineZ[i-1]; spineX[i] = spineX[i-1]-Math.sqrt(Math.max(0,1/6400-d*d)); } }
-  for(const m of group.children){
-    const g = m.geometry, b = g.userData.base; if(!b) continue;
-    const a = g.attributes.position.array, nr = g.attributes.normal.array, bn = g.userData.nor;
-    for(let i=0;i<a.length;i+=3){
-      const f = Math.max(0,Math.min(96.99,(.5-b[i])*80)), n = f|0, u = f-n;
-      const ex = spineX[n+1]-spineX[n], ez = spineZ[n+1]-spineZ[n], dx = ex*80, dz = ez*80;
-      a[i] = spineX[n]+ex*u+b[i+2]*dz; a[i+1] = b[i+1]; a[i+2] = spineZ[n]+ez*u-b[i+2]*dx;
-      nr[i] = -bn[i]*dx+bn[i+2]*dz; nr[i+2] = -bn[i]*dz-bn[i+2]*dx;
-    }
-    g.attributes.position.needsUpdate = g.attributes.normal.needsUpdate = true;
-  }
-}
-// ojo: iris metálico, pupila y brillo
-function eyeMat(iris,edge,pupil){
-  const k = layer(128,128), q = k.getContext('2d'), g = q.createRadialGradient(64,64,0,64,64,64);
-  [[0,'#020406'],[pupil,'#05090d'],[pupil+.05,iris],[.78,edge],[.9,'#1a2730'],[1,'#0c151c']].forEach(s => g.addColorStop(...s));
-  q.fillStyle = g; q.fillRect(0,0,128,128);
-  for(let i=0;i<90;i++){ const a = Math.random()*7; q.strokeStyle = i%2?'#ffffff1c':'#0000001c'; q.beginPath(); q.moveTo(64+Math.cos(a)*64*(pupil+.05),64+Math.sin(a)*64*(pupil+.05)); q.lineTo(64+Math.cos(a)*50,64+Math.sin(a)*50); q.stroke(); }
-  const s = q.createRadialGradient(50,42,0,50,42,11); s.addColorStop(0,'#fffffff0'); s.addColorStop(.5,'#ffffff99'); s.addColorStop(1,'#ffffff00'); q.fillStyle = s; q.fillRect(0,0,128,128);
-  return new THREE.MeshPhongMaterial({map:new THREE.CanvasTexture(k), shininess:120, specular:0x8fa6b0});
-}
-function eyeBall(x,y,z,r,side){
-  const g = new THREE.SphereGeometry(r,28,20), p = g.attributes.position, u = [];
-  for(let i=0;i<p.count;i++) u.push(p.getX(i)/r*.5+.5, p.getY(i)/r*.5+.5);
-  g.setAttribute('uv',new THREE.Float32BufferAttribute(u,2)); g.scale(1,1,.42); g.translate(x,y,z); return g;
-}
-const mix = (a,b,u) => a+(b-a)*u, clamp = x => Math.max(0,Math.min(1,x));
-// boca pintada con grosor real, aunque el hocico se cierre en punta
-function paintMouth(q,X,Y,P,line,len,open,cols){
-  const band = (o0,o1,col) => { q.beginPath(); const pts = [];
-    for(let i=0;i<=40;i++){ const s = .0004+len*(i/40)**1.5, [t,b] = profile(s,P), h = Math.max(.002,(t+b)/2), k = Math.sqrt(1-(i/40)**2.5); pts.push([s,k/h]); }
-    pts.forEach(([s,k]) => q.lineTo(X(s),Y(Math.min(.95,line(s)+o0*k)))); pts.reverse().forEach(([s,k]) => q.lineTo(X(s),Y(Math.max(-.95,line(s)+o1*k))));
-    q.fillStyle = col; q.fill(); };
-  band(open*2.1,open*.4,cols[0]); band(-open*.4,-open*2.6,cols[1]); band(open*.62,-open*.62,cols[2]);
-}
+// Los atunes: piel, cuerpo y cómo nadan
 
 // ---------- atunes ----------
 const tunaP = [[0,0,0],[.006,.0135,.0125],[.03,.039,.037],[.07,.068,.066],[.13,.101,.098],[.21,.128,.122],[.31,.14,.132],[.45,.128,.122],
                [.6,.093,.088],[.74,.048,.045],[.84,.022,.021],[.9,.013,.013],[.955,.001,.001]];
 const tunaArc = arcOf(tunaP,.955), tunaMouth = s => -.03-3.1*s, tunaWide = s => .345-.06*clamp((s-.6)/.3);
-function tunaSkin(){
+async function tunaSkin(){
   const w = 2048, h = 1024, k = layer(w,h), q = k.getContext('2d'), img = q.createImageData(w,h), px = img.data;
+  const kb = layer(w,h), bq = kb.getContext('2d'), bi = bq.createImageData(w,h), bp = bi.data;
   const cols = [[-1,222,224,204],[-.72,238,240,230],[-.2,240,245,245],[.02,196,212,222],[.17,122,156,186],[.31,44,86,136],[.55,20,42,82],[1,8,14,30]];
   const S = Float32Array.from({length:w},(_,i) => tunaArc.inv(i/w));
   for(let j=0;j<h;j++){
+    if(j%40===0) await tick();
     const v = 1-j/h*2, ang = Math.asin(v);
     for(let i=0;i<w;i++){
       const s = S[i], o = (j*w+i)*4, n = noise(i*.012,j*.018)*.6+noise(i*.05,j*.06)*.4;
@@ -134,9 +31,10 @@ function tunaSkin(){
       const bar = Math.max(0,Math.sin(s*165+v*2.2))**6*clamp((-.12-v)*5)*clamp((v+.85)*4)*clamp((s-.36)*9)*clamp((.82-s)*9); l *= 1-bar*.1;
       const head = clamp((.215-s)*28)*clamp((.42-v)*3)*clamp((v+.95)*3)*.4; c0 += (150-c0)*head; c1 += (152-c1)*head; c2 += (152-c2)*head;
       px[o] = c0*l; px[o+1] = c1*l; px[o+2] = c2*l; px[o+3] = 255;
+      bp[o] = bp[o+1] = bp[o+2] = 120+body*(.55-Math.sqrt(fx*fx+fy*fy))*74*(1.1-clamp(s-.6))+(n-.5)*70+bar*16; bp[o+3] = 255;      // relieve de las escamas
     }
   }
-  q.putImageData(img,0,0);
+  q.putImageData(img,0,0); bq.putImageData(bi,0,0);
   const X = s => tunaArc.at(s)*w, Y = v => (1-v)*h/2;
   const curve = (pts,col,lw) => { q.beginPath(); pts.forEach((p,i) => { if(i===0) q.moveTo(X(p[0]),Y(p[1])); else if(i%2===0) q.quadraticCurveTo(X(pts[i-1][0]),Y(pts[i-1][1]),X(p[0]),Y(p[1])); }); q.strokeStyle = col; q.lineWidth = lw; q.lineCap = 'round'; q.stroke(); };
   // opérculo y mejilla, con sombra y borde claro
@@ -150,7 +48,11 @@ function tunaSkin(){
   paintMouth(q,X,Y,tunaP,tunaMouth,.076,.0026,['#7d8890cc','#e4eaeadd','#0d1015']);
   curve([[.03,-.02],[.066,-.12],[.083,-.33]],'#5b666dbb',5); curve([[.032,.02],[.07,-.08],[.087,-.31]],'#e9eff066',4);   // maxilar
   q.fillStyle = '#0d151c'; q.beginPath(); q.ellipse(X(.052),Y(.26),5,9,.3,0,7); q.fill();                               // narina
-  const t = new THREE.CanvasTexture(k); t.anisotropy = 8; return t;
+  // branquias y maxilar en relieve, y unas cuantas cicatrices
+  const dig = (pts,lw,sc) => { for(const [z,col,g,o] of [[bq,'#303030',lw,0],[bq,'#c8c8c8',lw*.5,lw],...(sc?[[q,'#dfe8ea99',lw*.7,0],[q,'#0a162088',lw*.5,lw*.7]]:[])]){ z.beginPath(); z.moveTo(X(pts[0][0])+o,Y(pts[0][1])); z.quadraticCurveTo(X(pts[1][0])+o,Y(pts[1][1]),X(pts[2][0])+o,Y(pts[2][1])); z.strokeStyle = col; z.lineWidth = g; z.lineCap = 'round'; z.stroke(); } };
+  dig([[.176,.55],[.228,.05],[.19,-.62]],7); dig([[.137,.12],[.15,-.3],[.122,-.52]],4); dig([[.03,-.02],[.066,-.12],[.083,-.33]],4);
+  dig([[.33,.42],[.36,.3],[.375,.12]],3,1); dig([[.345,.44],[.375,.31],[.39,.16]],2.4,1); dig([[.52,-.1],[.55,-.16],[.6,-.14]],2.6,1); dig([[.24,.62],[.27,.55],[.31,.56]],2.4,1);
+  const t = new THREE.CanvasTexture(k); t.anisotropy = 8; t.userData = {bump:new THREE.CanvasTexture(kb)}; return t;
 }
 // aleta: color de base a punta, radios en abanico y borde de ataque firme
 function finSkin(root,mid,tip){
@@ -163,12 +65,18 @@ function finSkin(root,mid,tip){
   q.fillStyle = e; q.fillRect(0,0,256,512);
   const t = new THREE.CanvasTexture(k); t.anisotropy = 4; return t;
 }
-const wet = {shininess:40, specular:0x17232a}, dry = {shininess:16, specular:0x26323a};
-const tunaMats = {
-  skin:wetMat({...wet,map:tunaSkin()},330,1.15), tail:wetMat({...dry,map:finSkin('#23364a','#5d6238','#181f22')},330,1.1),
-  first:wetMat({...dry,map:finSkin('#7d7a4c','#d09a35','#8b6420')},330,1.1), second:wetMat({...dry,map:finSkin('#5f6240','#b98f2c','#2a2616')},330,1.1),
-  anal:wetMat({...dry,map:finSkin('#c3c4b0','#c7a040','#3a3018')},330,.8), pec:wetMat({...dry,map:finSkin('#33485a','#3f4a3a','#14191d')},330,1),
-  finlet:wetMat({...dry,map:finSkin('#d8b23c','#e2bb3f','#6d5a22')},330,1), keel:wetMat({...wet,color:0x2b4a66},330,1), eye:eyeMat('#d8c878','#8d8f78',.5)};
+
+// ---------- atunes con la misma luz que el resto ----------
+const fishMat = (map,o={}) => new THREE.ShaderMaterial({side:THREE.DoubleSide, extensions:{derivatives:true}, uniforms:{...U, map:{value:map}, bump:{value:o.bump||map}, ro:{value:o.ro||.5}, me:{value:o.me||0}, thin:{value:o.thin||0}, hk:{value:o.hk||0}},
+  vertexShader:'uniform vec2 R; varying vec3 n,w; varying vec2 p,v; void main(){ vec4 q = modelMatrix*vec4(position,1.); w = q.xyz; p = vec2(q.x+R.x*.5,R.y*.5-q.y); n = mat3(modelMatrix)*normal; v = uv; gl_Position = projectionMatrix*viewMatrix*q; }',
+  fragmentShader:GLL+`uniform sampler2D map,bump; uniform float ro,me,thin,hk,part; varying vec3 n,w; varying vec2 p,v; void main(){ if((w.z-(${WALL}.))*part < 0.) discard; float deep = sat(-w.z/${DEEP}.); vec3 N = normalize(n), al = lin(texture2D(map,v).rgb); N.z = abs(N.z);
+    if(hk > 0.){ float h = texture2D(bump,v).r; vec3 X = dFdx(w), Y = dFdy(w), a = cross(Y,N), b = cross(N,X); float d = dot(X,a); N = normalize(abs(d)*N-sign(d)*(dFdx(h)*a+dFdy(h)*b)*hk); if(N.z < .04) N = normalize(vec3(N.xy,.04)); }
+    float l = dot(al,vec3(.3,.5,.2)), m = me*smoothstep(.08,.5,l); vec3 c = pbr(p,mix(al,al*1.25+.03,m),N,mix(ro,ro*.72,m),m,1.,deep*.55,300.,1.);
+    c += al*thin*through(.35)*(.5+1.3*caust(p/260.))*.9;                                          // las aletas dejan pasar luz
+    c += vec3(.1,.4,.5)*pow(1.-N.z,3.)*(.35+.65*sat(N.y))*.55+vec3(.17,.5,.62)*texture2D(rays,vec2(p.x/R.x,1.-p.y/R.y)).r*.16; c = mix(c*1.18,water(p),deep*.62); gl_FragColor = vec4(min(c,vec3(12.)),1.); }`});
+const tunaMats = (() => { const f = (a,b,c,o) => { const m = finSkin(a,b,c); return fishMat(m,{ro:.42,thin:.5,hk:5,...o}); }; return {
+  skin:fishMat(null,{ro:.36,me:.62,hk:3.4}), tail:f('#23364a','#5d6238','#181f22',{thin:.35}), first:f('#7d7a4c','#d09a35','#8b6420'), second:f('#5f6240','#b98f2c','#2a2616'),
+  anal:f('#c3c4b0','#c7a040','#3a3018'), pec:f('#33485a','#3f4a3a','#14191d',{thin:.2}), finlet:f('#d8b23c','#e2bb3f','#6d5a22',{hk:0}), keel:f('#2b4a66','#2b4a66','#2b4a66',{thin:0}), eye:fishMat(eyeMat('#d8c878','#8d8f78',.5).map,{ro:.09})}; })();
 function makeTuna(){
   const group = new THREE.Group(), M = tunaMats, add = (g,m) => addPart(group,g,m);
   add(lathe(tunaP,.955,tunaArc,90,60,{wide:tunaWide, skin:(s,v) => {
@@ -197,7 +105,20 @@ function makeTuna(){
   group.add(hit); group.userData.hit = hit;
   scene.add(group); return group;
 }
-// coleteo: la onda crece hacia la cola, como nada un atún
-function wiggle(group,t){ bendBody(group, s => (.006+.075*s*s*s)*Math.sin(t*7-s*4)); }
+// cada atún da vueltas de verdad: pasa al frente, gira hacia lo profundo, regresa allá atrás y vuelve
+const loopOf = p => {                                  // óvalo aplanado, medido para nadar a velocidad pareja
+  const w = p.a-p.de, d = Math.max(.3,w*.42), n = 480, P = [], L = [0], f = v => Math.sign(v)*Math.abs(v)**.78;
+  for(let i=0;i<=n;i++){ const a = i/n*Math.PI*2; P.push([w/2*-f(Math.cos(a)),d/2*(1+-f(Math.sin(a)))]); if(i) L.push(L[i-1]+Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1])); }
+  return {d, len:L[n], at:s => { s = ((s%1)+1)%1*L[n]; let a = 0, b = n; while(b-a>1){ const m = (a+b)>>1; if(L[m] < s) a = m; else b = m; } const u = (s-L[a])/(L[b]-L[a]||1); return [mix(P[a][0],P[b][0],u),mix(P[a][1],P[b][1],u)]; }};
+};
+function swimLoop(p,step){
+  const o = p.loop = p.loop||loopOf(p), g = p.giro, h = .035; p.s += step/o.len;
+  const dirAt = s => { const [x0,z0] = o.at(s-h), [x1,z1] = o.at(s+h); return Math.atan2(z1-z0,(x1-x0)*g); }, [x,z] = o.at(p.s), deep = z/o.d;
+  let turn = dirAt(p.s+.03)-dirAt(p.s-.03); turn = Math.atan2(Math.sin(turn),Math.cos(turn));
+  p.turn = (p.turn||0)+(turn-(p.turn||0))*.08;
+  return {x:(p.de+p.a)/2+x*g*(1-.2*deep), deep, near:1/(1+1.05*deep), yaw:dirAt(p.s), turn:p.turn};
+}
+// nadan desde la cola: el cuerpo va firme, el golpe sale del pedúnculo y la aleta lo sigue tarde. e: qué tan fuerte va
+function wiggle(group,ph,e,turn=0){ bendBody(group, s => -turn*.34*(s-.42)**2+(.009*Math.max(0,1-s*3)**2+(.05+.055*e)*Math.max(0,(s-.28)/.72)**2)*Math.sin(ph-s*3.6), .13*(.4+e)*Math.cos(ph-4.1)); }
 lead.mesh = makeTuna(); lead.angle = 0;
 mate.mesh = makeTuna(); mate.angle = Math.PI;

@@ -1,7 +1,8 @@
 // El tiburón ballena, y lo que pasa con cada clic
 
+// ---------- tiburón ballena ----------
 // Pasa al fondo cada 5 minutos, o al darle clic al limón.
-const WHALE_EVERY = 5*60*1000, WHALE_CROSS = 55;   // milisegundos entre pasadas, segundos en cruzar
+const WHALE_EVERY = 5*60*1000, WHALE_CROSS = 72;   // milisegundos entre pasadas, segundos en cruzar
 const WHALE_REST = 30*1000;                        // espera del limón desde que el tiburón se va
 const WP = [[0,0,0],[.0025,.018,.02],[.01,.029,.036],[.03,.042,.056],[.07,.056,.075],[.15,.074,.096],[.28,.087,.106],[.42,.08,.09],
             [.58,.055,.058],[.72,.034,.034],[.81,.019,.019],[.86,.012,.012],[.9,.0008,.0008]];
@@ -60,7 +61,19 @@ function* whaleSkin(){
   q.fillStyle = '#9fbcc466'; q.beginPath(); q.ellipse(X(.114),Y(.07),17,19,0,0,7); q.fill();
   q.fillStyle = '#040b12'; q.beginPath(); q.ellipse(X(.1145),Y(.068),11,13,0,0,7); q.fill();
   q.fillStyle = '#06121bcc'; q.beginPath(); q.ellipse(X(.0085),Y(.3),12,9,.4,0,7); q.fill();
-  const tx = new THREE.CanvasTexture(k); tx.anisotropy = 8; return tx;
+  // cicatrices y percebes: los mismos trazos van al color y al relieve
+  const scars = Array.from({length:30},() => { const s = rand(.16,.8), v = rand(-.25,.9), a = rand(-.5,.5), l = rand(.02,.075); return {s,v,ds:Math.cos(a)*l,dv:Math.sin(a)*l*9,w:rand(1.5,4.5),n:Math.random()<.3?3:1}; });
+  const crust = []; for(const [s,v,n,ds,dv] of [[.045,.55,16,.022,.3],[.13,.72,20,.03,.2],[.1,-.42,15,.03,.2],[.235,-.18,14,.02,.2],[.47,.8,16,.03,.16],[.8,.25,12,.03,.5]]) for(let i=0;i<n;i++) crust.push([s+(Math.random()+Math.random()-1)*ds,Math.max(-.9,Math.min(.95,v+(Math.random()+Math.random()-1)*dv)),rand(.0012,.0032)]);
+  const marks = (q,w,h,relief) => { const X = s => wArc.at(s)*w, Y = v => (1-v)*h/2, z = w/4096; q.lineCap = 'round';
+    for(const m of scars) for(let i=0;i<m.n;i++) for(const [o,col,lw] of relief ? [[0,'#4a4a4a',m.w*1.5],[m.w,'#a4a4a4',m.w*.6]] : [[1.2,'#0c1c28aa',m.w*1.3],[0,'#b4c6cab8',m.w]]){
+      const e = i*m.w*4; q.strokeStyle = col; q.lineWidth = lw*z; q.beginPath(); q.moveTo(X(m.s),Y(m.v)+(e+o)*z); q.quadraticCurveTo(X(m.s+m.ds*.5),Y(m.v+m.dv*.5)+(e+o+m.w*4)*z,X(m.s+m.ds),Y(m.v+m.dv)+(e+o)*z); q.stroke(); }
+    for(const [s,v,rr] of crust){ const [a,b] = profile(s,WP), rx = rr/wArc.total*w, ry = Math.min(rx*3,rr/(v>0?a:b)*h/2*Math.sqrt(Math.max(.12,1-v*v))), e = (f,dy,col) => { q.fillStyle = col; q.beginPath(); q.ellipse(X(s),Y(v)+dy*z,rx*f,ry*f,0,0,7); q.fill(); };
+      if(relief){ e(1,0,'#a8a8a8'); e(.75,0,'#e8e8e8'); e(.36,0,'#505050'); } else { e(1.25,2,'#0a182299'); e(1,0,'#8f958c'); e(.78,-1,'#cdcbbb'); e(.36,0,'#2a2f30'); } } };
+  marks(q,w,h,false); yield;
+  const bw = 2048, bh = 512, bk2 = layer(bw,bh), bq = bk2.getContext('2d'), bi = bq.createImageData(bw,bh);
+  for(let j=0;j<bh;j++){ if(j%8===0) yield; for(let i=0;i<bw;i++){ const n = 118+46*(noise(i*.05,j*.09)-.5)+34*(noise(i*.19,j*.3)-.5)+26*(noise(i*.6,j*.6)-.5), o = (j*bw+i)*4; bi.data[o] = bi.data[o+1] = bi.data[o+2] = n; bi.data[o+3] = 255; } }
+  bq.putImageData(bi,0,0); marks(bq,bw,bh,true);
+  const tx = new THREE.CanvasTexture(k); tx.anisotropy = 8; tx.userData = {bump:new THREE.CanvasTexture(bk2)}; return tx;
 }
 function whaleFinSkin(){
   const k = layer(512,512), q = k.getContext('2d'); q.fillStyle = '#466f88'; q.fillRect(0,0,512,512);
@@ -75,9 +88,9 @@ function* makeWhale(){
   add(lathe(WP,.9,wArc,150,112,{wide:wWide, lift:wLift, skin:(s,v) => {
     if(s > .062) return [1,0];
     const near = Math.sqrt(1-s/.062), d = v-wMouth(s), h = Math.max(.003,(profile(s,WP)[0]+profile(s,WP)[1])/2);
-    return [1-.1*near*Math.exp(-((d*h/.0046)**2))*Math.min(1,h/.012), d<0 ? .006*near*clamp(-d*h/.004) : 0]; }}), phong({map:skin}));
+    return [1-.1*near*Math.exp(-((d*h/.0046)**2))*Math.min(1,h/.012), d<0 ? .006*near*clamp(-d*h/.004) : 0]; }}), phong({map:skin, bumpMap:skin.userData.bump, bumpScale:7}));
   yield;
-  const fm = phong({map:whaleFinSkin()}), pm = wetMat({shininess:6, specular:0x101c24, map:fm.map, color:0x8d9da6},460,.7);
+  const fm = phong({map:whaleFinSkin()}), pm = wetMat({shininess:6, specular:0x101c24, map:fm.map, color:0x5c727e},460,.7);
   yield;
   const flap = (l,t,th,z,m=fm) => add(blade(l,t,th,{planar:4,z}),m);
   flap([[-.32,-.006],[-.4,-.045],[-.502,-.205]],[[-.432,.004],[-.462,-.07],[-.512,-.196]],.008);
@@ -98,12 +111,14 @@ function* makeWhale(){
     const f = fin([[-l*.42,0],[-l*.52,-l*.03],[-l*.62,-l*.11],[-l*.55,0],[-l*.62,l*.11],[-l*.52,l*.03]]); f.translate(x,y,z); add(f,rm);
   }
   // se sube a la tarjeta gráfica por partes, para que no haya tirón al aparecer
-  for(const m of [skin,fm.map,wEye.map]){ yield; gl.initTexture(m); }
-  yield; wScene.add(group); gl.compile(wScene,cam);
+  for(const m of [skin,skin.userData.bump,fm.map,wEye.map]){ yield; bg.initTexture(m); }
+  yield; wScene.add(group); bg.compile(wScene,cam);
   yield; if(!veils) makeVeils();
   yield; gl.compile(enterScene,cam); return group;       // y lo de la puerta, para que no haya tirón al usarla
 }
-function swimWhale(group,t){ bendBody(group, s => (.012+.105*s*s)*Math.sin(t*1.35-s*3.6)); }
+// nada desde la cola: la cabeza casi no se mueve, la onda nace a medio cuerpo, crece hacia atrás y la aleta llega tarde, doblada por el agua
+const STROKE = 1.75;
+function swimWhale(group,t){ bendBody(group, s => (.012*Math.max(0,1-s*3)**2+.15*Math.max(0,(s-.2)/.8)**1.7)*Math.sin(t*STROKE-s*4), .55*Math.cos(t*STROKE-4.6)); }
 function callWhale(now){ whaleDir *= -1; whale = {k:0, dir:whaleDir, y:.36+Math.random()*.08}; nextWhale = now+WHALE_EVERY; }
 let whaleReady = 0, notice = null, burst = [];
 const onLemon = p => !!p && ((p.x-lemonSpot.x)/lemonSpot.rx)**2 + ((p.y-lemonSpot.y)/lemonSpot.ry)**2 < 1;
@@ -138,14 +153,14 @@ function buildWhale(){
 }
 function drawWhale(now,dt){
   if(!whale && now >= nextWhale) callWhale(now);
-  if(!whale || !whaleMesh) return;
-  const L = Math.max(W*.78, H*.8), run = W+L*1.25;
-  whale.k += dt/WHALE_CROSS; if(whale.k >= 1){ whale = null; whaleReady = now+WHALE_REST; return; }
+  if(!whale || !whaleMesh) return false;
+  const L = Math.max(W*1.12, H*1.15), run = W+L*1.25;
+  whale.k += dt/WHALE_CROSS*(1+.24*Math.sin(t*STROKE*2-1));   // cada coletazo empuja
+  if(whale.k >= 1){ whale = null; whaleReady = now+WHALE_REST; return false; }
   const x = -L*.625+run*whale.k, g = whaleMesh;
   g.position.set((x-W/2)*whale.dir, H/2-H*(whale.y+Math.sin(t*.22)*.018), 0);
-  g.rotation.set(.1, (whale.dir>0?0:Math.PI)+whale.dir*(.2+Math.sin(t*.17)*.08), Math.cos(t*.22)*.025+.02);
+  g.rotation.set(.13+Math.sin(t*STROKE*.5)*.02, (whale.dir>0?0:Math.PI)+whale.dir*(.45+Math.sin(t*.17)*.08)-Math.sin(t*STROKE-.4)*.028, Math.cos(t*.22)*.025+.02);
   g.scale.setScalar(L);
   swimWhale(g,t);
-  gl.render(wScene,cam);
-  c.globalAlpha = .96; c.drawImage(gl.domElement,0,0,W,H); c.globalAlpha = 1;
+  clear0(RT.whale); bg.render(wScene,cam); return true;
 }

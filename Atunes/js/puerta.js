@@ -1,5 +1,45 @@
-// La puerta del castillo, la niebla y el remolino
+// La puerta del castillo, el rastrillo, la niebla y el remolino
 
+// rastrillo de la puerta: va aparte para que pueda subir
+function drawBars(){
+  for(let x=-10;x<=10;x+=4){ line(`M${x}-40V-2`,'#5b4a3c',1.1); line(`M${x-.25}-40V-2`,'#a08a70',.3); path(`M${x-.8}-2h1.6l-.8 3Z`,'#6b594a'); }
+  for(let y=-34;y<-3;y+=4.6){ line(`M-12 ${y}H12`,'#54443a',.95); line(`M-12 ${y-.25}H12`,'#96806a',.25);
+    for(let x=-10;x<=10;x+=4){ c.beginPath(); c.arc(x,y,.75,0,7); c.fillStyle = '#8c755d'; c.fill(); } }
+}
+// musgo y humedad del rastrillo, que se pinta aparte
+function weathered(draw,X0,Y0,w,h,out){
+  const m = c.getTransform();
+  const res = Math.min(Math.hypot(m.a,m.b)*1.25, Math.sqrt(2.6e6/(w*h)));
+  const k = layer(w*res,h*res), main = c; lights = [];
+  c = k.getContext('2d', {willReadFrequently:true}); c.scale(res,res); c.translate(-X0,-Y0); draw(); c = main;
+  const q = k.getContext('2d'), img = q.getImageData(0,0,k.width,k.height), px = img.data;
+  for(let j=0;j<k.height;j++) for(let i=0;i<k.width;i++){
+    const o = (j*k.width+i)*4; if(px[o+3] < 8) continue;
+    const x = X0+i/res, y = Y0+j/res;
+    const blot = noise(x*.07+20,y*.08)*.6 + noise(x*.3,y*.3+40)*.4, fine = noise(x*2.2,y*2.2), run = noise(x*.8+5,y*.05)*.6 + noise(x*2.4,y*.1)*.4;
+    let l = .8 + blot*.34 + (fine-.5)*.2 + (Math.random()-.5)*.09;
+    l -= Math.max(0, run-.56)*1.1;                                           // humedad que escurre
+    if(Math.abs(noise(x*.12+90,y*.12+7)+noise(x*.6,y*.6)*.25-.62) < .006) l *= .55;   // grietas
+    const low = Math.max(0, Math.min(1,(y+95)/95));
+    const moss = Math.min(.62, Math.max(0, blot*.65+fine*.35-.6+low*.17)*2.6);
+    const alga = [84,104,56], sea = [22,80,114], lum = .4+px[o+1]/210;
+    for(let n=0;n<3;n++){ let v = px[o+n]*l; v += (alga[n]*lum-v)*moss; v += (sea[n]-v)*.1; px[o+n] = v; }
+  }
+  q.putImageData(img,0,0);
+  // luz cálida en las ventanas
+  for(const [x,y,a,b] of lights){
+    const cx = x+a/2, cy = y+b/2, p = new Path2D(gothic(x,y,a,b)), g = q.createRadialGradient(cx,cy+b*.15,0,cx,cy,b*.8);
+    g.addColorStop(0,'#fff0b4'); g.addColorStop(.5,'#f6bf56'); g.addColorStop(1,'#b8702a'); q.fillStyle = g; q.fill(p);
+    q.save(); q.clip(p); q.strokeStyle = '#3a2a1c'; q.lineWidth = .45; q.beginPath(); q.moveTo(cx,y); q.lineTo(cx,y+b);
+    for(let v=y+a;v<y+b;v+=2.6){ q.moveTo(x,v); q.lineTo(x+a,v); } q.stroke(); q.restore();
+    const s = q.createRadialGradient(cx,cy,0,cx,cy,b*1.5); s.addColorStop(0,'#ffb84a4d'); s.addColorStop(1,'#ffb84a00');
+    q.save(); q.globalCompositeOperation = 'lighter'; q.fillStyle = s; q.fillRect(cx-b*1.5,cy-b*1.5,b*3,b*3); q.restore();
+  }
+  if(out){ out.imageSmoothingQuality = 'high'; out.drawImage(k,X0,Y0,w,h); }
+  return k;
+}
+
+// ---------- la puerta del castillo ----------
 // clic en el castillo: sube el rastrillo y aparece la niebla. clic en la niebla: te absorbe y carga la otra página
 const DESTINO = ruta('FightKnight/'), OPEN_TIME = 1.7, ENTER_TIME = 3.3;
 const GX = -13, GY = -41, GW = 26, GH = 46;          // caja de la puerta, en unidades del castillo
@@ -9,14 +49,14 @@ const smooth = (a,b,x) => { const u = clamp((x-a)/(b-a)); return u*u*(3-2*u); };
 const gateBox = () => [castleM.e+GX*castleM.a, castleM.f+GY*castleM.a, GW*castleM.a, GH*castleM.a];
 const gateMid = () => [castleM.e, castleM.f-19*castleM.a];
 // silueta visible de la puerta: el arco, menos lo que tapa la arena
-function cutGate(){
+function cutGate(raw,b){
   const d = devicePixelRatio || 1, [x,y,w,h] = gateBox(), k = castleM.a*d;
   gateMask = layer(w*d,h*d); gateCv = layer(w*d,h*d);
-  const q = gateMask.getContext('2d'); q.drawImage(decorLayer,-x*d,-y*d);
+  const q = gateMask.getContext('2d'); q.setTransform(k,0,0,k,-GX*k,-GY*k); q.drawImage(raw,...b);
   q.globalCompositeOperation = 'destination-in'; q.setTransform(k,0,0,k,-GX*k,-GY*k); q.fill(new Path2D(gothic(-12,-38,24,46)));
 }
 const inCastle = p => [(p.x-castleM.e)/castleM.a, (p.y-castleM.f)/castleM.a];
-const onCastle = p => { if(!p || !bars) return false; const [x,y] = inCastle(p); return y<6 && ((Math.abs(x)<114 && y>-90) || (Math.abs(x)<56 && y>-170) || (Math.abs(x)<17 && y>-225)); };
+const onCastle = p => { if(!p || !bars) return false; const [x,y] = inCastle(p); return y<6 && ((Math.abs(x)<120 && y>-120) || (Math.abs(x)<76 && y>-240) || (Math.abs(x)<22 && y>-325)); };
 const onGate = p => { if(!p || !bars) return false; const [x,y] = inCastle(p), e = 9/castleM.a; return Math.abs(x)<12+e && y>-38-e && y<4+e; };
 const gateReady = () => gate.k > .92 && !enter;
 
@@ -105,8 +145,7 @@ function stepGate(dt){
   }
 }
 function drawGate(){
-  if(!bars) return;
-  if(gate.t < 0 && gateCv.still){ c.drawImage(gateCv,...gateBox()); return; }          // cerrada no cambia
+  if(!bars || (gate.t < 0 && gateCv.still)) return false;          // cerrada no cambia
   gateCv.still = gate.t < 0;
   const q = gateCv.getContext('2d'), w = gateCv.width, h = gateCv.height, k = w/GW, fog = smooth(.02,.75,gate.k);
   q.setTransform(1,0,0,1,0,0); q.globalCompositeOperation = 'source-over'; q.globalAlpha = 1; q.fillStyle = '#070c10'; q.fillRect(0,0,w,h);
@@ -120,16 +159,13 @@ function drawGate(){
   }
   if(gate.k < 1) q.drawImage(bars,0,(0-gate.k*41)*k,26*k,44*k);
   q.globalCompositeOperation = 'destination-in'; q.drawImage(gateMask,0,0,w,h);
-  c.drawImage(gateCv,...gateBox());
+  return true;
 }
-// luz dorada que se derrama sobre la piedra y la arena, y chispas que salen flotando
+// chispas que salen flotando (la luz dorada la pone la escena)
 function drawGateLight(){
   const f = smooth(.02,.9,gate.k); if(!f) return;
-  const s = castleM.a, pulse = .85+.1*Math.sin(t*1.7)+.05*Math.sin(t*4.3), more = enter ? 1+(enter.k||0)*.8 : 1;
+  const s = castleM.a;
   c.save(); c.translate(castleM.e,castleM.f); c.scale(s,s); c.globalCompositeOperation = 'lighter';
-  const blob = (x,y,rx,ry,a) => { c.save(); c.translate(x,y); c.scale(rx,ry); const g = c.createRadialGradient(0,0,0,0,0,1);
-    g.addColorStop(0,`rgba(255,196,92,${a})`); g.addColorStop(.35,`rgba(240,150,50,${a*.42})`); g.addColorStop(1,'rgba(220,120,30,0)'); c.fillStyle = g; c.fillRect(-1,-1,2,2); c.restore(); };
-  blob(0,-17,52,58,.5*f*pulse*more); blob(0,10,70,20,.75*f*pulse*more); blob(0,-15,17,27,.22*f*pulse*more);
   for(const p of sparks){ const a = Math.min(1,p.t*3)*(1-p.t/p.l); c.globalAlpha = a; c.fillStyle = '#ffdc93'; c.beginPath(); c.arc(p.x,p.y,p.s,0,7); c.fill(); c.globalAlpha = a*.22; c.beginPath(); c.arc(p.x,p.y,p.s*3,0,7); c.fill(); }
   c.restore();
 }

@@ -1,4 +1,4 @@
-// Lienzo, medidas, luces 3D, nombres al pasar el mouse y ayudas para dibujar
+// Lienzo, medidas, nombres al pasar el mouse y ayudas para dibujar
 
 const cv = document.querySelector('canvas');
 let c = cv.getContext('2d');
@@ -9,7 +9,8 @@ function resize(){
   cv.width = W*d; cv.height = H*d; c.setTransform(d,0,0,d,0,0);
 }
 let redo;   // el fondo es costoso: se repinta cuando la ventana deja de cambiar
-addEventListener('resize', () => { resize(); clearTimeout(redo); redo = setTimeout(paintSeabed, 150); });
+addEventListener('resize', () => { resize(); clearTimeout(redo); redo = setTimeout(() => { if(ready) paintSeabed(); }, 150); });
+let ready = false; const tick = (ms=0) => new Promise(r => setTimeout(r,ms));
 resize();
 
 const bubbles = Array.from({length:35}, () => ({x:Math.random(), y:Math.random(), r:1+Math.random()*4}));
@@ -17,8 +18,10 @@ const bubbles = Array.from({length:35}, () => ({x:Math.random(), y:Math.random()
 let t = 0, last = 0;
 const speed = matchMedia('(prefers-reduced-motion: reduce)').matches ? .35 : 1;
 
-const lead = {name:'Kronoku', x:.3,  dir:1,  face:1,  y:.34, v:.09,  bob:.6,  beat:0,   scale:1};
-const mate = {name:'Limo', x:.75, dir:-1, face:-1, y:.6,  v:.062, bob:.43, beat:2.1, scale:.82};
+const DEEP = 1500, WALL = -520;                        // qué tan adentro llegan los atunes, y a qué distancia están el castillo y el barco
+// de..a: hasta dónde llega su vuelta (fracción del ancho); giro: 1 pasa al frente hacia la derecha, -1 hacia la izquierda; s: en qué parte de la vuelta empieza
+const lead = {name:'Kronoku', de:-.01, a:.96, giro:1,  y:.33, v:.092, bob:.6,  beat:0,   scale:1,   s:.12};
+const mate = {name:'Limo',    de:.4,  a:.98, giro:-1, y:.5,  v:.07,  bob:.43, beat:2.1, scale:.82, s:.1};
 
 // ---------- atunes 3D ----------
 const gl = new THREE.WebGLRenderer({alpha:true, antialias:true});
@@ -79,7 +82,7 @@ function showName(size, now){
   tag.textContent = over.name;
   const p = over.mesh.position, w = tag.offsetWidth;
   const x = Math.max(8, Math.min(W-w-8, p.x + W/2 - w/2));
-  const y = Math.max(8, H/2 - p.y - size*over.scale*.25 - tag.offsetHeight);
+  const y = Math.max(8, H/2 - p.y - over.mesh.scale.x*.25 - tag.offsetHeight);
   tag.style.transform = `translate(${x}px,${y}px)`;
 }
 
@@ -93,3 +96,8 @@ function grad(x0,y0,x1,y1, ...stops){
   const g = c.createLinearGradient(x0,y0,x1,y1);
   stops.forEach((s,i) => g.addColorStop(i/(stops.length-1), s)); return g;
 }
+
+// ---------- castillo ----------
+const rgb = (r,g,b) => `rgb(${r|0},${g|0},${b|0})`, rand = (a,b) => a + Math.random()*(b-a);
+let lights;   // ventanas encendidas: se pintan al final para que no se ensucien
+const gothic = (x,y,w,h) => `M${x} ${y+h}V${y+w*.85}Q${x} ${y+w*.25} ${x+w/2} ${y}Q${x+w} ${y+w*.25} ${x+w} ${y+w*.85}V${y+h}Z`;

@@ -1,5 +1,6 @@
-// El acorazado Yamato
+// El acorazado Yamato: cómo se dibuja
 
+// ---------- acorazado Yamato ----------
 // altura de la cubierta a lo largo del casco (proa a la izquierda)
 const SHEER = [[-192,-47],[-160,-40],[-125,-35],[-95,-33.5],[-60,-36],[80,-36],[130,-34],[190,-31]];
 function deck(x){
@@ -60,7 +61,7 @@ for(const g of GUNS){
   g.root = [-5.8,0,5.8].map(l => g.p(10.5,l,5.6)).sort((p,q) => p[1]-q[1]);
 }
 function bigTurret(g){
-  const {k,p} = g, P3 = (pts,col) => { c.beginPath(); pts.forEach(v => c.lineTo(...v)); c.closePath(); c.fillStyle = col; c.fill(); };
+  g.faces = []; const {k,p} = g, P3 = (pts,col) => { c.beginPath(); pts.forEach(v => c.lineTo(...v)); c.closePath(); c.fillStyle = col; c.fill(); };
   // barbeta cilíndrica y sombra
   const r = 9.5*k, by = g.y+g.base;
   c.fillStyle = '#0a121a66'; c.beginPath(); c.ellipse(g.x,by+.4,r*1.25,r*.42,0,0,7); c.fill();
@@ -76,7 +77,7 @@ function bigTurret(g){
       let n = [u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]]; const len = Math.hypot(...n)||1; n = n.map(e => e/len);
       if(n.reduce((m,e,i) => m+e*(a[i]-mid[i]),0) < 0) n = n.map(e => -e);
       if(n[1]*TILT+n[2]*UP <= .01) continue;
-      const t = tone(n), q = f.map(e => p(...e)), ys = q.map(e => e[1]), gr = c.createLinearGradient(0,Math.min(...ys),0,Math.max(...ys));
+      const t = .62+.38*tone(n), q = f.map(e => p(...e)); g.faces.push({q,n}); const ys = q.map(e => e[1]), gr = c.createLinearGradient(0,Math.min(...ys),0,Math.max(...ys));
       gr.addColorStop(0,rgb(206*t,217*t,223*t)); gr.addColorStop(1,rgb(158*t,172*t,181*t)); P3(q,gr);
       c.strokeStyle = '#eef4f666'; c.lineWidth = .3; c.stroke();
       if(!seams) continue;
@@ -124,6 +125,7 @@ function hullPath(){
   return d + 'L188-20Q178-13 160-9Q138-2 112 4H-164Q-184 5-187-3Q-188-11-179-16Q-184-30-192-47Z';
 }
 function drawShip(){
+  shipHoles = [];
   // hélices, ejes y timón
   line('M108-1L150 .5','#6b4a35',1.5); line('M124-6L134 .5M140-9L147 .5','#5b2b27',1.6);
   for(const x of [138,151]){
@@ -166,7 +168,7 @@ function drawShip(){
   // ojos de buey
   for(let x=-172;x<178;x+=4.6) for(const o of [6.6,10.6]){
     if((x>-112 && x<100 && o>7) || noise(x*2,o)>.74) continue;
-    const y = deck(x)+o; c.beginPath(); c.arc(x,y,.85,0,7); c.fillStyle = '#b9c3c8'; c.fill();
+    const y = deck(x)+o; shipHoles.push([x,y]); c.beginPath(); c.arc(x,y,.85,0,7); c.fillStyle = '#b9c3c8'; c.fill();
     c.beginPath(); c.arc(x,y+.1,.6,0,7); c.fillStyle = '#0b1218'; c.fill();
   }
   for(let i=0;i<7;i++) box(-176.5+i*.25,-15+i*2.4,1.6,.45,'#e8e4d8aa');    // marcas de calado
@@ -255,42 +257,4 @@ function drawShip(){
   line('M147-47.6H157M148.4-47.6L149-44M155.6-47.6L155-44M149-40.6L148-38.8M158-41L158-38.8','#4c5b48',.7);
   path('M143-39.4Q152-37 163-39.4Q152-38.6 143-39.4Z','#97a28f'); line('M141.6-46V-39.6','#2b343c',.4); c.restore();
   line('M186-31V-54M186-52L172-60M186-32.6L172-60M186-54L172-60','#84909a',.8); line('M172-60V-53','#2b343c',.3);
-}
-// se dibuja en alta resolución y luego recibe óxido, chorretes, algas y desgaste
-function yamato(){
-  const X0 = -205, Y0 = -156, w = 410, h = 170, m = c.getTransform();
-  const res = Math.min(Math.hypot(m.a,m.b)*1.25, Math.sqrt(2.4e6/(w*h)));
-  const main = c, paint = on => {
-  const k = layer(w*res,h*res); gunsOn = on;
-  c = k.getContext('2d', {willReadFrequently:true}); c.scale(res,res); c.translate(-X0,-Y0); drawShip(); c = main;
-  const q = k.getContext('2d'), img = q.getImageData(0,0,k.width,k.height), px = img.data;
-  for(let j=0;j<k.height;j++) for(let i=0;i<k.width;i++){
-    const o = (j*k.width+i)*4; if(px[o+3] < 8) continue;
-    const x = X0+i/res, y = Y0+j/res, top = deck(x), hull = y > top+.6;
-    const blot = noise(x*.09+50,y*.13)*.6 + noise(x*.4,y*.5+9)*.4, fine = noise(x*2.6,y*2.6);
-    let l = .86 + blot*.24 + (fine-.5)*.1 + (rnd[(j*151+i*7)&65535]-.5)*.07;
-    let rust = 0, weed = 0;
-    if(hull){
-      // chorretes verticales que nacen en la cubierta y se apagan al bajar
-      const run = noise(x*.95,y*.045+3)*.65 + noise(x*2.7,y*.09)*.35, down = (y-top)/18;
-      rust = Math.max(0, run-.56)*3.2*Math.max(.25, 1.1-down*.55);
-      l -= Math.max(0, .4-run)*.5;
-      if(y > -17){ rust *= .5; weed = Math.max(0, noise(x*.16+7,y*.3)*.6+fine*.4-.46)*1.9*Math.min(1,(y+18)/12); }
-    } else rust = Math.max(0, noise(x*.5+11,y*.22)*.7+fine*.3-.62)*1.9;
-    rust = Math.min(.72,rust); weed = Math.min(.55,weed);
-    const tone = [122+fine*40,66+fine*22,34], alga = [70,92,62], sea = [24,84,118];
-    for(let n=0;n<3;n++){
-      let v = px[o+n]*l; const lum = .55 + px[o]/300;
-      v += (tone[n]*lum-v)*rust; v += (alga[n]-v)*weed; v += (sea[n]-v)*.1;
-      px[o+n] = v;
-    }
-  }
-  q.putImageData(img,0,0); return [k,q,img];
-  };
-  // los tubos van aparte para que puedan retroceder: son lo que cambia entre ambas versiones
-  const [full,fq,fi] = paint(true), [bare,,bi] = paint(false), A = fi.data, B = bi.data; gunsOn = true;
-  for(let i=0;i<A.length;i+=4) if(Math.abs(A[i]-B[i])+Math.abs(A[i+1]-B[i+1])+Math.abs(A[i+2]-B[i+2])+Math.abs(A[i+3]-B[i+3]) < 8) A[i+3] = 0;
-  fq.putImageData(fi,0,0); gunLayer = full;
-  const d = devicePixelRatio || 1; shipM = new DOMMatrix([m.a/d,m.b/d,m.c/d,m.d/d,m.e/d,m.f/d]);
-  c.imageSmoothingQuality = 'high'; c.drawImage(bare,X0,Y0,w,h);
 }

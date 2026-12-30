@@ -1,6 +1,7 @@
 // Los cañonazos del barco
 
-let shipM = new DOMMatrix(), gunLayer = null, salvo = null, fire = [], rings = [];
+// ---------- cañonazos: clic en el barco ----------
+let shipM = new DOMMatrix(), gunLayer = false, salvo = null, fire = [], rings = [];
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const onShip = p => {
   if(!p || !gunLayer) return false;
@@ -49,27 +50,10 @@ function stepGuns(dt){
   while(salvo.shot<GUNS.length && salvo.t>=GUNS[salvo.shot].at) fireGun(GUNS[salvo.shot++]);
   if(salvo.t > 2.2) salvo = null;
 }
-// el fondo tiembla apenas con cada disparo
-function quake(){
-  if(!salvo || calm) return [0,0];
-  const f = GUNS.reduce((m,g) => { const s = salvo.t-g.at; return s>0 ? m+Math.exp(-s*6) : m; },0)*1.7;
-  return [Math.sin(salvo.t*71)*f, Math.cos(salvo.t*57)*f*.7];
-}
-function drawGuns(){
-  if(!gunLayer) return;
-  c.save(); c.transform(shipM.a,shipM.b,shipM.c,shipM.d,shipM.e,shipM.f); c.imageSmoothingQuality = 'high';
-  if(!salvo) c.drawImage(gunLayer,-205,-156,410,170);
-  else for(const g of GUNS){
-    // cada tubo se esconde dentro de su funda al retroceder
-    const [ax,ay] = g.ax, l = Math.hypot(ax,ay), nx = -ay/l*3*g.k, ny = ax/l*3*g.k, back = recoil(salvo.t-g.at)*9*g.k;
-    c.save(); c.beginPath();
-    for(const [X,Y] of g.root){
-      const p = (s,w) => [X+ax*s*g.k+nx*w, Y+ay*s*g.k+ny*w];
-      c.moveTo(...p(4.6,-1)); c.lineTo(...p(BARREL+6,-1)); c.lineTo(...p(BARREL+6,1)); c.lineTo(...p(4.6,1)); c.closePath();
-    }
-    c.clip(); c.drawImage(gunLayer,-205-ax*back,-156-ay*back,410,170); c.restore();
-  }
-  c.restore();
+// solo tiemblan los cañones que acaban de disparar, nada más
+function shake(g){
+  const s = salvo ? salvo.t-g.at : -1; if(s <= 0 || calm) return [0,0];
+  const f = Math.exp(-s*5)*.9; return [Math.sin(s*83)*f, Math.cos(s*67)*f];
 }
 function drawFire(dt){
   if(!fire.length && !rings.length) return;
@@ -77,7 +61,7 @@ function drawFire(dt){
   // resplandor cálido sobre el barco y la arena
   c.globalCompositeOperation = 'lighter';
   for(const r of rings){
-    r.t += dt; const g = Math.min(1,r.t/.05)*Math.exp(-r.t*3.6)*(calm?.25:.6), R = 150*r.K;
+    r.t += dt; const g = Math.min(1,r.t/.05)*Math.exp(-r.t*3.6)*(calm?.12:.28), R = 150*r.K;
     const gr = c.createRadialGradient(r.x,r.y,0,r.x,r.y,R); gr.addColorStop(0,`rgba(255,190,90,${g})`); gr.addColorStop(.35,`rgba(255,120,30,${g*.35})`); gr.addColorStop(1,'rgba(255,90,10,0)');
     c.fillStyle = gr; c.fillRect(r.x-R,r.y-R,R*2,R*2);
     const w = 1-Math.exp(-r.t*5), al = Math.max(0,.2-r.t*.4);      // onda de choque en el agua
