@@ -1,6 +1,6 @@
 // Clic en un atún: los dos nadan al centro, llegan al mismo tiempo, se dan un besito y cada quien sigue su camino
 
-const BESO_ESPERA = 180000;                              // 3 minutos entre beso y beso
+const BESO_ESPERA = 30000;                              // 3 minutos entre beso y beso
 const LLEGAR = 3, BESAR = 1.25, VOLVER = 3.2;            // segundos de cada parte
 let beso = null, besoListo = 0;
 const giroA = (a,b,k) => a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*k;      // de un ángulo a otro por el lado corto
